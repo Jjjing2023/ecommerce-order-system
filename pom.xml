@@ -17,6 +17,7 @@
 
   <modules>
     <module>inventory-service</module>
+    <module>coverage-report</module>
   </modules>
 
   <properties>

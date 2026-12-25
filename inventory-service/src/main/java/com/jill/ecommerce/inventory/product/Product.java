@@ -50,4 +50,9 @@ public class Product {
         this.active = false;
     }
 
+    public void updateDetails(String name, BigDecimal price) {
+        this.name = name;
+        this.price = price;
+    }
+
 }

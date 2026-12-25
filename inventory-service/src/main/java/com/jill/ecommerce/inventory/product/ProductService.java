@@ -1,6 +1,8 @@
 package com.jill.ecommerce.inventory.product;
 
 import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -26,6 +28,13 @@ public class ProductService {
         return ProductResponse.from(
                 productRepository.saveAndFlush(new Product(request.name(), request.price(), request.availableQty())));
 
+    }
+
+    @Transactional
+    public ProductResponse updateProduct(UUID id, UpdateProductRequest request) {
+        Product product = productRepository.findById(id).orElseThrow(() -> new ProductNotFoundException(id));
+        product.updateDetails(request.name(), request.price());
+        return ProductResponse.from(product);
     }
 
 }

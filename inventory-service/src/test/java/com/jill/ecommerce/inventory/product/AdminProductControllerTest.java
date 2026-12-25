@@ -3,6 +3,9 @@ package com.jill.ecommerce.inventory.product;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.tuple;
 
+import java.math.BigDecimal;
+import java.util.UUID;
+
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -77,6 +80,66 @@ public class AdminProductControllerTest {
         assertThat(result).hasStatus(HttpStatus.BAD_REQUEST);
         assertThat(result).bodyJson().extractingPath("$.status").isEqualTo(400);
         assertThat(productRepository.count()).isEqualTo(countBefore);
+
+    }
+
+    @Test
+    void updateNameAndPrice() {
+        Product product = productRepository.saveAndFlush(new Product("Monitor", new BigDecimal("15.99"), 5));
+        MvcTestResult result = mvc.put().uri("/api/admin/products/{id}", product.getId())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                        {"name": "new_monitor", "price": "20.00"}
+                        """)
+                .exchange();
+
+        assertThat(result).hasStatus(HttpStatus.OK);
+        productRepository.flush();
+        assertThat(product.getName()).isEqualTo("new_monitor");
+        assertThat(product.getPrice()).isEqualByComparingTo(new BigDecimal("20.00"));
+        assertThat(product.getVersion()).isEqualTo(1L);
+    }
+
+    @Test
+    void returnsNotFoundForUnknownProduct() {
+        UUID id = UUID.randomUUID();
+        MvcTestResult result = mvc.put().uri("/api/admin/products/{id}", id)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                            {"name": "test", "price": 10.00}
+                        """)
+                .exchange();
+
+        assertThat(result).hasStatus(HttpStatus.NOT_FOUND);
+        assertThat(result).bodyJson().extractingPath("$.status").isEqualTo(404);
+        assertThat(result).bodyJson().extractingPath("$.detail").asString().contains(id.toString());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {
+            """
+                    {"name": " ", "price": 1}""",
+            """
+                    {"price": 1}""",
+            """
+                    {"name": "test"}""",
+            """
+                    {"name": "test", "price": 0}""",
+            """
+                    {"name": "test", "price": 2.333}"""
+    })
+    void rejectsInvalidUpdate(String body) {
+        Product product = productRepository.saveAndFlush(new Product("active", new BigDecimal("10.00"), 5));
+        MvcTestResult result = mvc.put().uri("/api/admin/products/{id}", product.getId())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(body)
+                .exchange();
+
+        assertThat(result).hasStatus(HttpStatus.BAD_REQUEST);
+        productRepository.flush();
+        assertThat(product.getName()).isEqualTo("active");
+        assertThat(product.getPrice()).isEqualByComparingTo(new BigDecimal("10.00"));
+        assertThat(product.getVersion()).isEqualTo(0L);
 
     }
 

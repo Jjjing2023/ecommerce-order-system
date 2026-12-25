@@ -16,10 +16,16 @@ public class ProductService {
 
     @Transactional(readOnly = true)
     public List<ProductResponse> listActiveProducts() {
-
         return productRepository.findByActiveTrue().stream()
                 .map(ProductResponse::from)
                 .toList();
+    }
+
+    @Transactional
+    public ProductResponse createProduct(CreateProductRequest request) {
+        return ProductResponse.from(
+                productRepository.saveAndFlush(new Product(request.name(), request.price(), request.availableQty())));
+
     }
 
 }

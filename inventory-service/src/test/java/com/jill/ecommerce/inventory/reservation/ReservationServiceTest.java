@@ -122,4 +122,22 @@ class ReservationServiceTest {
         }
     }
 
+    @Test
+    void returnsExistingReservationWhenOrderIdRepeats() {
+        Product product = productRepository.save(new Product("Keyboard", new BigDecimal("49.99"), 10));
+        UUID orderId = UUID.randomUUID();
+
+        ReservationResponse first = reservationService
+                .reserve(new ReserveRequest(orderId, List.of(new ReserveItemRequest(product.getId(), 3))));
+        ReservationResponse second = reservationService
+                .reserve(new ReserveRequest(orderId, List.of(new ReserveItemRequest(product.getId(), 3))));
+
+        assertThat(second.reservationId()).isEqualTo(first.reservationId());
+
+        Product reloaded = productRepository.findById(product.getId()).orElseThrow();
+        assertThat(reloaded.getAvailableQty()).isEqualTo(7);
+        assertThat(reloaded.getReservedQty()).isEqualTo(3);
+
+    }
+
 }

@@ -2,6 +2,7 @@ package com.jill.ecommerce.inventory.reservation;
 
 import java.math.BigDecimal;
 import java.util.Map;
+import java.util.Optional;
 import java.util.TreeMap;
 import java.util.UUID;
 import java.util.stream.Collectors;
@@ -24,6 +25,11 @@ public class ReservationService {
 
     @Transactional
     public ReservationResponse reserve(ReserveRequest request) {
+        Optional<Reservation> existing = reservationRepository.findByOrderId(request.orderId());
+        if (existing.isPresent()) {
+            return ReservationResponse.from(existing.get());
+        }
+
         Map<UUID, Integer> qtyByProductId = request.items().stream()
                 .collect(Collectors.toMap(
                         ReserveItemRequest::productId, ReserveItemRequest::qty, Integer::sum, TreeMap::new));

@@ -4,9 +4,22 @@ import java.util.List;
 import java.util.UUID;
 
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 
 public interface ProductRepository extends JpaRepository<Product, UUID> {
 
     public List<Product> findByActiveTrue();
+
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query("""
+            UPDATE Product p
+            SET p.availableQty = p.availableQty + :delta,
+            p.version = p.version + 1,
+            p.updatedAt = CURRENT_TIMESTAMP
+            WHERE p.id = :id AND p.availableQty + :delta >=0
+            """)
+    int adjustAvailableQty(@Param("id") UUID id, @Param("delta") int delta);
 
 }

@@ -140,7 +140,75 @@ public class AdminProductControllerTest {
         assertThat(product.getName()).isEqualTo("active");
         assertThat(product.getPrice()).isEqualByComparingTo(new BigDecimal("10.00"));
         assertThat(product.getVersion()).isEqualTo(0L);
+    }
 
+    private MvcTestResult patchStock(UUID id, String body) {
+        return mvc.patch().uri("/api/admin/products/{id}/stock", id)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(body)
+                .exchange();
+    }
+
+    @Test
+    void increasesStock() {
+        Product product = productRepository.saveAndFlush(new Product("Keyborad", new BigDecimal("49.99"), 10));
+
+        MvcTestResult result = patchStock(product.getId(), """
+                    {"delta": 5}
+                """);
+
+        assertThat(result).hasStatus(HttpStatus.OK);
+        assertThat(result).bodyJson().extractingPath("$.availableQty").isEqualTo(15);
+        Product reload = productRepository.findById(product.getId()).orElseThrow();
+        assertThat(reload.getAvailableQty()).isEqualTo(15);
+        assertThat(reload.getVersion()).isEqualTo(1L);
+
+    }
+
+    @Test
+    void decreasesStockToZero() {
+        Product product = productRepository.saveAndFlush(new Product("Mouse", new BigDecimal("19.99"), 3));
+
+        MvcTestResult result = patchStock(product.getId(), """
+                    {"delta": -3}
+                """);
+
+        assertThat(result).hasStatus(HttpStatus.OK);
+        assertThat(result).bodyJson().extractingPath("$.availableQty").isEqualTo(0);
+    }
+
+    @Test
+    void rejectsDecreaseBelowZero() {
+        Product product = productRepository.saveAndFlush(new Product("Mouse", new BigDecimal("19.99"), 3));
+
+        MvcTestResult result = patchStock(product.getId(), """
+                    {"delta": -4}
+                """);
+
+        assertThat(result).hasStatus(HttpStatus.CONFLICT);
+        assertThat(result).bodyJson().extractingPath("$.detail").asString()
+                .contains(product.getId().toString());
+        Product reload = productRepository.findById(product.getId()).orElseThrow();
+        assertThat(reload.getAvailableQty()).isEqualTo(3);
+        assertThat(reload.getVersion()).isEqualTo(0L);
+
+    }
+
+    @Test
+    void returnsNotFoundWhenAdjustingUnknownProduct() {
+        MvcTestResult result = patchStock(UUID.randomUUID(), """
+                {"delta": 1}""");
+
+        assertThat(result).hasStatus(HttpStatus.NOT_FOUND);
+    }
+
+    @Test
+    void rejectsMissingDelta() {
+        Product product = productRepository.saveAndFlush(new Product("Keyboard", new BigDecimal("49.99"), 10));
+
+        MvcTestResult result = patchStock(product.getId(), "{}");
+
+        assertThat(result).hasStatus(HttpStatus.BAD_REQUEST);
     }
 
 }

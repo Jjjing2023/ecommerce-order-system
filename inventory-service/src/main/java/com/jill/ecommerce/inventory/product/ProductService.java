@@ -1,9 +1,7 @@
 package com.jill.ecommerce.inventory.product;
 
 import java.util.List;
-import java.util.Optional;
 import java.util.UUID;
-
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -37,4 +35,18 @@ public class ProductService {
         return ProductResponse.from(product);
     }
 
+    @Transactional
+    public ProductResponse adjustStock(UUID id, int delta) {
+        int rowsAffected = productRepository.adjustAvailableQty(id, delta);
+        if (rowsAffected == 0) {
+            if (productRepository.existsById(id)) {
+                throw new InsufficientStockException(id);
+            }
+            throw new ProductNotFoundException(id);
+
+        }
+        Product product = productRepository.findById(id).orElseThrow();
+        return ProductResponse.from(product);
+
+    }
 }

@@ -4,6 +4,7 @@ import java.util.UUID;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
@@ -32,6 +33,11 @@ public class AdminProductController {
     @PutMapping("/{id}")
     public ProductResponse updateProduct(@PathVariable UUID id, @Valid @RequestBody UpdateProductRequest request) {
         return productService.updateProduct(id, request);
+    }
+
+    @PatchMapping("/{id}/stock")
+    public ProductResponse adjustProductStock(@PathVariable UUID id, @Valid @RequestBody AdjustStockRequest request) {
+        return productService.adjustStock(id, request.delta());
     }
 
 }

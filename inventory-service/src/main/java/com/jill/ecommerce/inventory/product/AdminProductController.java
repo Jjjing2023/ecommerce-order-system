@@ -25,18 +25,19 @@ public class AdminProductController {
     }
 
     @PostMapping
-    public ResponseEntity<ProductResponse> createProduct(@Valid @RequestBody CreateProductRequest request) {
+    public ResponseEntity<AdminProductResponse> createProduct(@Valid @RequestBody CreateProductRequest request) {
         return ResponseEntity.status(HttpStatus.CREATED)
                 .body(productService.createProduct(request));
     }
 
     @PutMapping("/{id}")
-    public ProductResponse updateProduct(@PathVariable UUID id, @Valid @RequestBody UpdateProductRequest request) {
+    public AdminProductResponse updateProduct(@PathVariable UUID id, @Valid @RequestBody UpdateProductRequest request) {
         return productService.updateProduct(id, request);
     }
 
     @PatchMapping("/{id}/stock")
-    public ProductResponse adjustProductStock(@PathVariable UUID id, @Valid @RequestBody AdjustStockRequest request) {
+    public AdminProductResponse adjustProductStock(@PathVariable UUID id,
+            @Valid @RequestBody AdjustStockRequest request) {
         return productService.adjustStock(id, request.delta());
     }
 

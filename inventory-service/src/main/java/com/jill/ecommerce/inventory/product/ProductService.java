@@ -22,21 +22,21 @@ public class ProductService {
     }
 
     @Transactional
-    public ProductResponse createProduct(CreateProductRequest request) {
-        return ProductResponse.from(
+    public AdminProductResponse createProduct(CreateProductRequest request) {
+        return AdminProductResponse.from(
                 productRepository.saveAndFlush(new Product(request.name(), request.price(), request.availableQty())));
 
     }
 
     @Transactional
-    public ProductResponse updateProduct(UUID id, UpdateProductRequest request) {
+    public AdminProductResponse updateProduct(UUID id, UpdateProductRequest request) {
         Product product = productRepository.findById(id).orElseThrow(() -> new ProductNotFoundException(id));
         product.updateDetails(request.name(), request.price());
-        return ProductResponse.from(product);
+        return AdminProductResponse.from(product);
     }
 
     @Transactional
-    public ProductResponse adjustStock(UUID id, int delta) {
+    public AdminProductResponse adjustStock(UUID id, int delta) {
         int rowsAffected = productRepository.adjustAvailableQty(id, delta);
         if (rowsAffected == 0) {
             if (productRepository.existsById(id)) {
@@ -46,7 +46,7 @@ public class ProductService {
 
         }
         Product product = productRepository.findById(id).orElseThrow();
-        return ProductResponse.from(product);
+        return AdminProductResponse.from(product);
     }
 
     @Transactional

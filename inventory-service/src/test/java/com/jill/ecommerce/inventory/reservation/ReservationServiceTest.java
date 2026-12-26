@@ -1,0 +1,125 @@
+package com.jill.ecommerce.inventory.reservation;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+import java.math.BigDecimal;
+import java.util.List;
+import java.util.UUID;
+
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.context.annotation.Import;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
+
+import com.jill.ecommerce.inventory.TestcontainersConfiguration;
+import com.jill.ecommerce.inventory.product.Product;
+import com.jill.ecommerce.inventory.product.ProductRepository;
+
+@SpringBootTest
+@Import(TestcontainersConfiguration.class)
+@Transactional
+class ReservationServiceTest {
+
+    @Autowired
+    ReservationService reservationService;
+
+    @Autowired
+    ProductRepository productRepository;
+
+    @Test
+    void reservesStockAndSnapshotsUnitPrice() {
+        Product keyboard = productRepository.save(new Product("Keyboard", new BigDecimal("49.99"), 10));
+        UUID orderId = UUID.randomUUID();
+
+        ReservationResponse response = reservationService
+                .reserve(new ReserveRequest(orderId, List.of(new ReserveItemRequest(keyboard.getId(), 3))));
+
+        assertThat(response.orderId()).isEqualTo(orderId);
+        assertThat(response.status()).isEqualTo(ReservationStatus.RESERVED);
+        assertThat(response.items()).singleElement().satisfies(item -> {
+            assertThat(item.productId()).isEqualTo(keyboard.getId());
+            assertThat(item.qty()).isEqualTo(3);
+            assertThat(item.unitPrice()).isEqualByComparingTo("49.99");
+        });
+        Product reloaded = productRepository.findById(keyboard.getId()).orElseThrow();
+        assertThat(reloaded.getAvailableQty()).isEqualTo(7);
+        assertThat(reloaded.getReservedQty()).isEqualTo(3);
+    }
+
+    @Test
+    void mergesDuplicateProductLines() {
+        Product keyboard = productRepository.save(new Product("Keyboard", new BigDecimal("49.99"), 10));
+        UUID orderId = UUID.randomUUID();
+
+        ReservationResponse response = reservationService
+                .reserve(new ReserveRequest(orderId, List.of(new ReserveItemRequest(keyboard.getId(), 2),
+                        new ReserveItemRequest(keyboard.getId(), 3))));
+
+        assertThat(response.items()).singleElement().satisfies(item -> {
+            assertThat(item.qty()).isEqualTo(5);
+        });
+
+        Product reloaded = productRepository.findById(keyboard.getId()).orElseThrow();
+        assertThat(reloaded.getAvailableQty()).isEqualTo(5);
+        assertThat(reloaded.getReservedQty()).isEqualTo(5);
+    }
+
+    @Test
+    void rejectsInsufficientStock() {
+        Product keyboard = productRepository.save(new Product("Keyboard", new BigDecimal("49.99"), 1));
+        UUID orderId = UUID.randomUUID();
+
+        assertThatThrownBy(() -> reservationService
+                .reserve(new ReserveRequest(orderId, List.of(new ReserveItemRequest(keyboard.getId(), 2)))))
+                .isInstanceOf(ProductNotReservableException.class);
+
+        Product reloaded = productRepository.findById(keyboard.getId()).orElseThrow();
+        assertThat(reloaded.getAvailableQty()).isEqualTo(1);
+    }
+
+    @Test
+    void rejectsInactiveProduct() {
+        Product keyboard = productRepository.save(new Product("Keyboard", new BigDecimal("49.99"), 10));
+        UUID orderId = UUID.randomUUID();
+        productRepository.updateActive(keyboard.getId(), false);
+
+        assertThatThrownBy(() -> reservationService
+                .reserve(new ReserveRequest(orderId, List.of(new ReserveItemRequest(keyboard.getId(), 1)))))
+                .isInstanceOf(ProductNotReservableException.class);
+    }
+
+    @Test
+    void rejectsUnknownProduct() {
+        UUID orderId = UUID.randomUUID();
+        assertThatThrownBy(() -> reservationService
+                .reserve(new ReserveRequest(orderId, List.of(new ReserveItemRequest(UUID.randomUUID(), 1)))))
+                .isInstanceOf(ProductNotReservableException.class);
+    }
+
+    @Test
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
+    void rollsBackEarlierItemsWhenLaterItemFails() {
+        Product a = productRepository.save(new Product("Keyboard", new BigDecimal("49.99"), 10));
+        Product b = productRepository.save(new Product("Mouse", new BigDecimal("19.99"), 10));
+
+        UUID first = a.getId().compareTo(b.getId()) < 0 ? a.getId() : b.getId();
+        UUID second = first.equals(a.getId()) ? b.getId() : a.getId();
+
+        try {
+            assertThatThrownBy(
+                    () -> reservationService.reserve(new ReserveRequest(UUID.randomUUID(),
+                            List.of(new ReserveItemRequest(second, 11),
+                                    new ReserveItemRequest(first, 3)))))
+                    .isInstanceOf(ProductNotReservableException.class);
+            Product reloaded = productRepository.findById(first).orElseThrow();
+            assertThat(reloaded.getAvailableQty()).isEqualTo(10);
+            assertThat(reloaded.getReservedQty()).isZero();
+        } finally {
+            productRepository.deleteAllById(List.of(a.getId(), b.getId()));
+        }
+    }
+
+}

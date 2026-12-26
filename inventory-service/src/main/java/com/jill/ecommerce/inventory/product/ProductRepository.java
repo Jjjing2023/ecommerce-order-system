@@ -32,4 +32,15 @@ public interface ProductRepository extends JpaRepository<Product, UUID> {
             """)
     int updateActive(@Param("id") UUID id, @Param("active") boolean active);
 
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query("""
+                UPDATE Product p
+                SET p.availableQty = p.availableQty - :qty,
+                p.reservedQty = p.reservedQty + :qty,
+                p.version = p.version +1,
+                p.updatedAt = CURRENT_TIMESTAMP
+                WHERE p.id = :id AND p.active = true AND p.availableQty >= :qty
+            """)
+    int reserveStock(@Param("id") UUID id, @Param("qty") int qty);
+
 }

@@ -211,4 +211,57 @@ public class AdminProductControllerTest {
         assertThat(result).hasStatus(HttpStatus.BAD_REQUEST);
     }
 
+    private MvcTestResult patchStatus(UUID id, String body) {
+        return mvc.patch().uri("/api/admin/products/{id}/status", id)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(body)
+                .exchange();
+    }
+
+    @Test
+    void deactivatesProduct() {
+        Product product = productRepository.saveAndFlush(new Product("Keyboard", new BigDecimal("49.99"), 10));
+
+        MvcTestResult result = patchStatus(product.getId(), """
+                {"active": false}
+                """);
+
+        assertThat(result).hasStatus(HttpStatus.OK);
+        assertThat(result).bodyJson().extractingPath("$.active").isEqualTo(false);
+        assertThat(result).bodyJson().extractingPath("$.reservedQty").isEqualTo(0);
+        Product reloaded = productRepository.findById(product.getId()).orElseThrow();
+        assertThat(reloaded.isActive()).isFalse();
+        assertThat(reloaded.getVersion()).isEqualTo(1L);
+    }
+
+    @Test
+    void reactivatesProduct() {
+        Product product = productRepository.saveAndFlush(new Product("Mouse", new BigDecimal("19.99"), 5));
+        productRepository.updateActive(product.getId(), false);
+
+        MvcTestResult result = patchStatus(product.getId(), """
+                {"active": true}
+                """);
+        assertThat(result).hasStatus(HttpStatus.OK);
+        assertThat(result).bodyJson().extractingPath("$.active").isEqualTo(true);
+    }
+
+    @Test
+    void returnsNotFoundWhenUpdatingStatusOfUnknownProduct() {
+        MvcTestResult result = patchStatus(UUID.randomUUID(), """
+                {"active": false}
+                """);
+
+        assertThat(result).hasStatus(HttpStatus.NOT_FOUND);
+
+    }
+
+    @Test
+    void rejectsMissingActive() {
+        Product product = productRepository.saveAndFlush(new Product("Keyboard", new BigDecimal("49.99"), 10));
+        MvcTestResult result = patchStatus(product.getId(), "{}");
+
+        assertThat(result).hasStatus(HttpStatus.BAD_REQUEST);
+    }
+
 }

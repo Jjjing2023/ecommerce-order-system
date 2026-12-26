@@ -22,4 +22,14 @@ public interface ProductRepository extends JpaRepository<Product, UUID> {
             """)
     int adjustAvailableQty(@Param("id") UUID id, @Param("delta") int delta);
 
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query("""
+                UPDATE Product p
+                SET p.active = :active,
+                p.version = p.version +1,
+                p.updatedAt = CURRENT_TIMESTAMP
+                WHERE p.id = :id
+            """)
+    int updateActive(@Param("id") UUID id, @Param("active") boolean active);
+
 }

@@ -47,6 +47,15 @@ public class ProductService {
         }
         Product product = productRepository.findById(id).orElseThrow();
         return ProductResponse.from(product);
+    }
 
+    @Transactional
+    public AdminProductResponse updateStatus(UUID id, boolean active) {
+        int affectedRows = productRepository.updateActive(id, active);
+        if (affectedRows == 0) {
+            throw new ProductNotFoundException(id);
+        }
+        Product product = productRepository.findById(id).orElseThrow();
+        return AdminProductResponse.from(product);
     }
 }

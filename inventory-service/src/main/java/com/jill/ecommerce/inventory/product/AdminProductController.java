@@ -40,4 +40,10 @@ public class AdminProductController {
         return productService.adjustStock(id, request.delta());
     }
 
+    @PatchMapping("/{id}/status")
+    public AdminProductResponse updateProductStatus(@PathVariable UUID id,
+            @Valid @RequestBody UpdateStatusRequest request) {
+        return productService.updateStatus(id, request.active());
+    }
+
 }

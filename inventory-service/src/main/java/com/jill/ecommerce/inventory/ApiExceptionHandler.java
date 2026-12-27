@@ -7,6 +7,8 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 
 import com.jill.ecommerce.inventory.product.InsufficientStockException;
 import com.jill.ecommerce.inventory.product.ProductNotFoundException;
+import com.jill.ecommerce.inventory.reservation.ProductNotReservableException;
+import com.jill.ecommerce.inventory.security.InvalidApiKeyException;
 
 @RestControllerAdvice
 public class ApiExceptionHandler {
@@ -21,4 +23,13 @@ public class ApiExceptionHandler {
         return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, ex.getMessage());
     }
 
+    @ExceptionHandler(ProductNotReservableException.class)
+    ProblemDetail handleProductNotReservable(ProductNotReservableException ex) {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, ex.getMessage());
+    }
+
+    @ExceptionHandler(InvalidApiKeyException.class)
+    ProblemDetail handleInvalidApiKey(InvalidApiKeyException ex) {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.UNAUTHORIZED, ex.getMessage());
+    }
 }

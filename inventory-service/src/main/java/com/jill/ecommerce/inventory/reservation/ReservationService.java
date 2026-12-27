@@ -1,6 +1,8 @@
 package com.jill.ecommerce.inventory.reservation;
 
 import java.math.BigDecimal;
+import java.util.Comparator;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.TreeMap;
@@ -46,5 +48,35 @@ public class ReservationService {
             reservation.addItem(productId, qty, unitPrice);
         }
         return ReservationResponse.from(reservationRepository.saveAndFlush(reservation));
+    }
+
+    @Transactional
+    public void confirm(UUID orderId) {
+        if (reservationRepository.updateStatus(orderId, ReservationStatus.RESERVED, ReservationStatus.CONFIRMED) == 0) {
+            return;
+        }
+        for (ReservationItem item : itemsSortedByProduct(orderId)) {
+            if (productRepository.confirmReservedStock(item.getProductId(), item.getQty()) == 0) {
+                throw new IllegalStateException("Reserved stock missing for product " + item.getProductId());
+            }
+        }
+    }
+
+    @Transactional
+    public void release(UUID orderId) {
+        if (reservationRepository.updateStatus(orderId, ReservationStatus.RESERVED, ReservationStatus.RELEASED) == 0) {
+            return;
+        }
+        for (ReservationItem item : itemsSortedByProduct(orderId)) {
+            if (productRepository.releaseReservedStock(item.getProductId(), item.getQty()) == 0) {
+                throw new IllegalStateException("Reserved stock missing for product " + item.getProductId());
+            }
+        }
+    }
+
+    private List<ReservationItem> itemsSortedByProduct(UUID orderId) {
+        return reservationRepository.findByOrderId(orderId).orElseThrow().getItems().stream()
+                .sorted(Comparator.comparing(ReservationItem::getProductId))
+                .toList();
     }
 }

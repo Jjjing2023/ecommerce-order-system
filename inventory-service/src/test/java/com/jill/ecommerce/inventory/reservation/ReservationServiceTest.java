@@ -29,6 +29,9 @@ class ReservationServiceTest {
     @Autowired
     ProductRepository productRepository;
 
+    @Autowired
+    ReservationRepository reservationRepository;
+
     @Test
     void reservesStockAndSnapshotsUnitPrice() {
         Product keyboard = productRepository.save(new Product("Keyboard", new BigDecimal("49.99"), 10));
@@ -138,6 +141,64 @@ class ReservationServiceTest {
         assertThat(reloaded.getAvailableQty()).isEqualTo(7);
         assertThat(reloaded.getReservedQty()).isEqualTo(3);
 
+    }
+
+    @Test
+    void confirmRemovesReservedStock() {
+        Product keyboard = productRepository.save(new Product("Keyboard", new BigDecimal("49.99"), 10));
+        UUID orderId = reserve(keyboard, 3);
+
+        reservationService.confirm(orderId);
+
+        assertStock(keyboard, 7, 0);
+        assertThat(reservationRepository.findByOrderId(orderId).orElseThrow().getStatus())
+                .isEqualTo(ReservationStatus.CONFIRMED);
+    }
+
+    @Test
+    void confirmTwiceHasNoDuplicateEffect() {
+        Product keyboard = productRepository.save(new Product("Keyboard", new BigDecimal("49.99"), 10));
+        UUID orderId = reserve(keyboard, 3);
+
+        reservationService.confirm(orderId);
+        reservationService.confirm(orderId);
+
+        assertStock(keyboard, 7, 0);
+    }
+
+    @Test
+    void releaseReturnsStockToAvailable() {
+        Product keyboard = productRepository.save(new Product("Keyboard", new BigDecimal("49.99"), 10));
+        UUID orderId = reserve(keyboard, 3);
+
+        reservationService.release(orderId);
+
+        assertStock(keyboard, 10, 0);
+        assertThat(reservationRepository.findByOrderId(orderId).orElseThrow().getStatus())
+                .isEqualTo(ReservationStatus.RELEASED);
+    }
+
+    @Test
+    void releaseTwiceHasNoDuplicateEffect() {
+        Product keyboard = productRepository.save(new Product("Keyboard", new BigDecimal("49.99"), 10));
+        UUID orderId = reserve(keyboard, 3);
+
+        reservationService.release(orderId);
+        reservationService.release(orderId);
+
+        assertStock(keyboard, 10, 0);
+    }
+
+    private UUID reserve(Product product, int qty) {
+        UUID orderId = UUID.randomUUID();
+        reservationService.reserve(new ReserveRequest(orderId, List.of(new ReserveItemRequest(product.getId(), qty))));
+        return orderId;
+    }
+
+    private void assertStock(Product product, int availableQty, int reservedQty) {
+        Product reloaded = productRepository.findById(product.getId()).orElseThrow();
+        assertThat(reloaded.getAvailableQty()).isEqualTo(availableQty);
+        assertThat(reloaded.getReservedQty()).isEqualTo(reservedQty);
     }
 
 }

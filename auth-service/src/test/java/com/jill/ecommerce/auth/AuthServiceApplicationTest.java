@@ -6,7 +6,7 @@ import org.springframework.context.annotation.Import;
 
 @SpringBootTest
 @Import(TestcontainersConfiguration.class)
-class InventoryServiceApplicationTests {
+class AuthServiceApplicationTest {
 
     @Test
     void contextLoads() {

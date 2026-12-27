@@ -1,6 +1,7 @@
 package com.jill.ecommerce.auth.user;
 
 import java.util.Locale;
+import java.util.UUID;
 
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -39,6 +40,11 @@ public class UserService {
                 .filter(u -> passwordEncoder.matches(request.password(), u.getPasswordHash()))
                 .orElseThrow(InvalidCredentialsException::new);
         return new TokenResponse(tokenService.issueToken(user), TokenService.TOKEN_TTL.toSeconds());
+    }
+
+    @Transactional(readOnly = true)
+    public UserResponse getProfile(UUID userId) {
+        return UserResponse.from(userRepository.findById(userId).orElseThrow());
     }
 
     private static String normalizeEmail(String email) {

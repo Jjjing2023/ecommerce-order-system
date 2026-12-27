@@ -4,8 +4,13 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.math.BigDecimal;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -199,6 +204,51 @@ class ReservationServiceTest {
         Product reloaded = productRepository.findById(product.getId()).orElseThrow();
         assertThat(reloaded.getAvailableQty()).isEqualTo(availableQty);
         assertThat(reloaded.getReservedQty()).isEqualTo(reservedQty);
+    }
+
+    @Test
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
+    void concurrentOrdersNeverOversell() throws Exception {
+        Product product = productRepository.save(new Product("Limited", new BigDecimal("10.00"), 5));
+        int threads = 10;
+        ExecutorService executor = Executors.newFixedThreadPool(threads);
+        CountDownLatch start = new CountDownLatch(1);
+        List<UUID> orderIds = new ArrayList<>();
+        List<Future<Boolean>> results = new ArrayList<>();
+
+        try {
+            for (int i = 0; i < threads; i++) {
+                UUID orderId = UUID.randomUUID();
+                orderIds.add(orderId);
+                results.add(executor.submit(() -> {
+                    start.await();
+                    try {
+                        reservationService.reserve(
+                                new ReserveRequest(orderId, List.of(new ReserveItemRequest(product.getId(), 3))));
+                        return true;
+                    } catch (ProductNotReservableException e) {
+                        return false;
+                    }
+                }));
+            }
+            start.countDown();
+
+            int successes = 0;
+            for (Future<Boolean> result : results) {
+                if (result.get()) {
+                    successes++;
+                }
+            }
+
+            assertThat(successes).isEqualTo(1);
+            assertStock(product, 2, 3);
+        } finally {
+            executor.shutdown();
+            for (UUID orderId : orderIds) {
+                reservationRepository.findByOrderId(orderId).ifPresent(reservationRepository::delete);
+            }
+            productRepository.deleteById(product.getId());
+        }
     }
 
 }

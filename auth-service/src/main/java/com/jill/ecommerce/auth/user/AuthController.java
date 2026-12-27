@@ -24,4 +24,9 @@ public class AuthController {
         return ResponseEntity.status(HttpStatus.CREATED).body(userService.register(request));
     }
 
+    @PostMapping("/login")
+    public TokenResponse login(@Valid @RequestBody LoginRequest request) {
+        return userService.login(request);
+    }
+
 }

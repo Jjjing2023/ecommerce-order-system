@@ -87,8 +87,8 @@
       <scope>test</scope>
     </dependency>
     <dependency>
-      <groupId>org.springframework.security</groupId>
-      <artifactId>spring-security-crypto</artifactId>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-starter-security-oauth2-resource-server</artifactId>
     </dependency>
   </dependencies>
 
@@ -97,6 +97,16 @@
       <plugin>
         <groupId>org.springframework.boot</groupId>
         <artifactId>spring-boot-maven-plugin</artifactId>
+      </plugin>
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-surefire-plugin</artifactId>
+        <configuration>
+          <environmentVariables>
+            <JWT_PRIVATE_KEY_LOCATION>classpath:jwt/test-private.pem</JWT_PRIVATE_KEY_LOCATION>
+            <JWT_PUBLIC_KEY_LOCATION>classpath:jwt/test-public.pem</JWT_PUBLIC_KEY_LOCATION>
+          </environmentVariables>
+        </configuration>
       </plugin>
     </plugins>
   </build>

@@ -104,6 +104,7 @@
         <configuration>
           <environmentVariables>
             <JWT_PUBLIC_KEY_LOCATION>classpath:jwt/test-public.pem</JWT_PUBLIC_KEY_LOCATION>
+            <INTERNAL_API_KEY>test-internal-api-key</INTERNAL_API_KEY>
           </environmentVariables>
         </configuration>
       </plugin>

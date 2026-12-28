@@ -16,7 +16,7 @@ CREATE TABLE orders(
   CONSTRAINT chk_orders_total_amount_non_negative CHECK(total_amount >= 0)
 );
 
-CREATE TABLE order_item(
+CREATE TABLE order_items(
   order_id UUID NOT NULL,
   product_id UUID NOT NULL,
   qty INTEGER NOT NULL,

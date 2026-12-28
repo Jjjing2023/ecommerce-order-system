@@ -9,12 +9,15 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
 import org.springframework.test.web.servlet.assertj.MvcTestResult;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.jill.ecommerce.auth.TestcontainersConfiguration;
 import com.jill.ecommerce.auth.security.TokenService;
+
+import jakarta.persistence.EntityManager;
 
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -32,6 +35,9 @@ public class UserControllerTest {
 
     @Autowired
     TokenService tokenService;
+
+    @Autowired
+    EntityManager entityManager;
 
     @Test
     void returnsOwnProfileForValidToken() {
@@ -69,6 +75,30 @@ public class UserControllerTest {
                 .exchange();
 
         assertThat(result).hasStatus(HttpStatus.UNAUTHORIZED);
+    }
+
+    @Test
+    void updatesOwnDeliveryInfo() {
+        UserResponse registered = userService
+                .register(new RegisterRequest("henry@example.com", "password123", "1 Main St", "555-0100"));
+        String token = tokenService.issueToken(userRepository.findById(registered.id()).orElseThrow());
+
+        MvcTestResult result = mvc.put().uri("/api/users/me")
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                        {"address": "2 Oak Ave", "phone": "555-0199"}
+                        """)
+                .exchange();
+
+        assertThat(result).hasStatus(HttpStatus.OK);
+        assertThat(result).bodyJson().extractingPath("$.address").isEqualTo("2 Oak Ave");
+
+        entityManager.flush();
+        entityManager.clear();
+        User saved = userRepository.findById(registered.id()).orElseThrow();
+        assertThat(saved.getAddress()).isEqualTo("2 Oak Ave");
+        assertThat(saved.getPhone()).isEqualTo("555-0199");
     }
 
 }

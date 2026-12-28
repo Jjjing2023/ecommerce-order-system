@@ -49,6 +49,13 @@ public class UserService {
         return UserResponse.from(userRepository.findById(userId).orElseThrow());
     }
 
+    @Transactional
+    public UserResponse updateDeliveryInfo(UUID userId, UpdateDeliveryInfoRequest request) {
+        User user = userRepository.findById(userId).orElseThrow();
+        user.updateDeliveryInfo(request.address(), request.phone());
+        return UserResponse.from(user);
+    }
+
     private static String normalizeEmail(String email) {
         return email.trim().toLowerCase(Locale.ROOT);
     }

@@ -54,7 +54,7 @@ public class AuthControllerTest {
 
     @Test
     void returnsConflictWhenEmailAlreadyRegistered() {
-        userService.register(new RegisterRequest("bob@example.com", "password123"));
+        userService.register(new RegisterRequest("bob@example.com", "password123", "1 Main St", "555-0100"));
 
         MvcTestResult result = postRegister("bob@example.com", "password456");
 
@@ -63,7 +63,8 @@ public class AuthControllerTest {
 
     @Test
     void logsInAndReturnsSignedTokenWithUserIdAndRole() throws Exception {
-        UserResponse user = userService.register(new RegisterRequest("carol@example.com", "password123"));
+        UserResponse user = userService
+                .register(new RegisterRequest("carol@example.com", "password123", "1 Main St", "555-0100"));
 
         MvcTestResult result = postLogin("Carol@Example.com", "password123");
 
@@ -78,7 +79,7 @@ public class AuthControllerTest {
 
     @Test
     void rejectsWrongPasswordAndUnknownEmailWithSameResponse() {
-        userService.register(new RegisterRequest("dave@example.com", "password123"));
+        userService.register(new RegisterRequest("dave@example.com", "password123", "1 Main St", "555-0100"));
 
         MvcTestResult wrongPassword = postLogin("dave@example.com", "wrong-password");
         MvcTestResult unknownEmail = postLogin("nobody@example.com", "password123");
@@ -93,7 +94,7 @@ public class AuthControllerTest {
         return mvc.post().uri("/api/auth/register")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("""
-                        {"email": "%s", "password": "%s"}
+                        {"email": "%s", "password": "%s", "address": "1 Main St", "phone": "555-0100"}
                         """.formatted(email, password))
                 .exchange();
     }

@@ -27,8 +27,10 @@ public class UserService {
     public UserResponse register(RegisterRequest request) {
         String email = request.email().trim().toLowerCase(Locale.ROOT);
         String passwordHash = passwordEncoder.encode(request.password());
+        User user = new User(email, passwordHash, Role.CUSTOMER);
+        user.updateDeliveryInfo(request.address(), request.phone());
         try {
-            return UserResponse.from(userRepository.saveAndFlush(new User(email, passwordHash, Role.CUSTOMER)));
+            return UserResponse.from(userRepository.saveAndFlush(user));
         } catch (DataIntegrityViolationException e) {
             throw new EmailAlreadyRegisteredException();
         }

@@ -35,7 +35,8 @@ public class UserControllerTest {
 
     @Test
     void returnsOwnProfileForValidToken() {
-        UserResponse registered = userService.register(new RegisterRequest("erin@example.com", "password123"));
+        UserResponse registered = userService
+                .register(new RegisterRequest("erin@example.com", "password123", "1 Main St", "555-0100"));
         String token = tokenService.issueToken(userRepository.findById(registered.id()).orElseThrow());
 
         MvcTestResult result = mvc.get().uri("/api/users/me")
@@ -45,6 +46,8 @@ public class UserControllerTest {
         assertThat(result).hasStatus(HttpStatus.OK);
         assertThat(result).bodyJson().extractingPath("$.id").isEqualTo(registered.id().toString());
         assertThat(result).bodyJson().extractingPath("$.email").isEqualTo("erin@example.com");
+        assertThat(result).bodyJson().extractingPath("$.address").isEqualTo("1 Main St");
+        assertThat(result).bodyJson().extractingPath("$.phone").isEqualTo("555-0100");
     }
 
     @Test
@@ -56,7 +59,8 @@ public class UserControllerTest {
 
     @Test
     void rejectsTamperedToken() {
-        UserResponse registered = userService.register(new RegisterRequest("frank@example.com", "password123"));
+        UserResponse registered = userService
+                .register(new RegisterRequest("frank@example.com", "password123", "1 Main St", "555-0100"));
         String token = tokenService.issueToken(userRepository.findById(registered.id()).orElseThrow());
         String tampered = token.substring(0, token.length() - 2) + (token.endsWith("AA") ? "BB" : "AA");
 

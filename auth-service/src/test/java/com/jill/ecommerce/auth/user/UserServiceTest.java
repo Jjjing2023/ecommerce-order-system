@@ -28,7 +28,7 @@ public class UserServiceTest {
 
     @Test
     void registersCustomerWithNormalizedEmailAndHashedPassword() {
-        UserResponse response = userService.register(new RegisterRequest("  Alice@Example.com ", "password123"));
+        UserResponse response = userService.register(new RegisterRequest("  Alice@Example.com ", "password123", "1 Main St", "555-0100"));
 
         assertThat(response.email()).isEqualTo("alice@example.com");
         assertThat(response.role()).isEqualTo(Role.CUSTOMER);
@@ -40,9 +40,9 @@ public class UserServiceTest {
 
     @Test
     void rejectsEmailThatIsAlreadyRegistered() {
-        userService.register(new RegisterRequest("bob@example.com", "password123"));
+        userService.register(new RegisterRequest("bob@example.com", "password123", "1 Main St", "555-0100"));
 
-        assertThatThrownBy(() -> userService.register(new RegisterRequest("BOB@example.com", "password456")))
+        assertThatThrownBy(() -> userService.register(new RegisterRequest("BOB@example.com", "password456", "1 Main St", "555-0100")))
                 .isInstanceOf(EmailAlreadyRegisteredException.class);
     }
 

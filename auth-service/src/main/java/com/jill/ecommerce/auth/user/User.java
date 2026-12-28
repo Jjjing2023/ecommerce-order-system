@@ -6,6 +6,10 @@ import java.util.UUID;
 import org.hibernate.annotations.CreationTimestamp;
 import org.hibernate.annotations.UpdateTimestamp;
 
+import com.jill.ecommerce.auth.security.EncryptedStringConverter;
+
+import jakarta.persistence.Column;
+import jakarta.persistence.Convert;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
@@ -29,6 +33,13 @@ public class User {
     private String passwordHash;
     @Enumerated(EnumType.STRING)
     private Role role;
+    @Convert(converter = EncryptedStringConverter.class)
+    @Column(name = "address_encrypted")
+    private String address;
+
+    @Convert(converter = EncryptedStringConverter.class)
+    @Column(name = "phone_encrypted")
+    private String phone;
 
     @CreationTimestamp
     private Instant createdAt;
@@ -40,5 +51,10 @@ public class User {
         this.email = email;
         this.passwordHash = passwordHash;
         this.role = role;
+    }
+
+    public void updateDeliveryInfo(String address, String phone) {
+        this.address = address;
+        this.phone = phone;
     }
 }

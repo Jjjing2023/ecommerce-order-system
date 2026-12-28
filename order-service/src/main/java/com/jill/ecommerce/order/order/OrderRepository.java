@@ -14,4 +14,6 @@ public interface OrderRepository extends JpaRepository<Order, UUID> {
 
     Optional<Order> findByIdAndCustomerId(UUID id, UUID customerId);
 
+    List<Order> findTop100ByOrderByCreatedAtDesc();
+
 }

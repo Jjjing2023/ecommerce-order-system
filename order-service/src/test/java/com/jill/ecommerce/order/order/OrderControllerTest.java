@@ -121,4 +121,46 @@ public class OrderControllerTest {
 
         assertThat(result).hasStatus(HttpStatus.UNAUTHORIZED);
     }
+
+    @Test
+    void listsOnlyOwnOrdersNewestFirst() {
+        UUID alice = UUID.randomUUID();
+        Order older = orderRepository.saveAndFlush(new Order(alice, "key-1"));
+        Order newer = orderRepository.saveAndFlush(new Order(alice, "key-2"));
+        orderRepository.saveAndFlush(new Order(UUID.randomUUID(), "key-1"));
+
+        MvcTestResult result = mvc.get().uri("/api/orders")
+                .header(HttpHeaders.AUTHORIZATION, TestTokens.bearer(alice, "CUSTOMER"))
+                .exchange();
+
+        assertThat(result).hasStatus(HttpStatus.OK);
+        assertThat(result).bodyJson().extractingPath("$[*].id")
+                .isEqualTo(List.of(newer.getId().toString(), older.getId().toString()));
+    }
+
+    @Test
+    void returnsOwnOrderWithHistory() {
+        UUID alice = UUID.randomUUID();
+        Order order = orderRepository.saveAndFlush(new Order(alice, "key-1"));
+
+        MvcTestResult result = mvc.get().uri("/api/orders/{id}", order.getId())
+                .header(HttpHeaders.AUTHORIZATION, TestTokens.bearer(alice, "CUSTOMER"))
+                .exchange();
+
+        assertThat(result).hasStatus(HttpStatus.OK);
+        assertThat(result).bodyJson().extractingPath("$.status").isEqualTo("CREATED");
+        assertThat(result).bodyJson().extractingPath("$.history[0].toStatus").isEqualTo("CREATED");
+    }
+
+    @Test
+    void returnsNotFoundForAnotherCustomersOrder() {
+        Order bobsOrder = orderRepository.saveAndFlush(new Order(UUID.randomUUID(), "key-1"));
+
+        MvcTestResult result = mvc.get().uri("/api/orders/{id}", bobsOrder.getId())
+                .header(HttpHeaders.AUTHORIZATION, TestTokens.bearer(UUID.randomUUID(), "CUSTOMER"))
+                .exchange();
+
+        assertThat(result).hasStatus(HttpStatus.NOT_FOUND);
+    }
+
 }

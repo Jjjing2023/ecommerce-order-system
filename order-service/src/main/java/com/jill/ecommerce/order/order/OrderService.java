@@ -94,6 +94,13 @@ public class OrderService {
                 .orElseThrow(() -> new OrderNotFoundException(orderId));
     }
 
+    @Transactional(readOnly = true)
+    public List<OrderResponse> getRecentOrders() {
+        return orderRepository.findTop100ByOrderByCreatedAtDesc().stream()
+                .map(OrderResponse::from)
+                .toList();
+    }
+
     private Optional<OrderResponse> findByIdempotencyKey(UUID customerId, String idempotencyKey) {
         return transactionTemplate.execute(status -> orderRepository
                 .findByCustomerIdAndIdempotencyKey(customerId, idempotencyKey)

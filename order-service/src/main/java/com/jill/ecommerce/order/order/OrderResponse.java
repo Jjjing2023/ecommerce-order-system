@@ -5,7 +5,8 @@ import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 
-public record OrderResponse(UUID id, OrderStatus status, BigDecimal totalAmount, Instant paymentDeadline,
+public record OrderResponse(UUID id, UUID customerId, OrderStatus status, BigDecimal totalAmount,
+        Instant paymentDeadline,
         Instant createdAt, List<Item> items, List<StatusChange> history) {
 
     public record Item(UUID productId, int qty, BigDecimal unitPrice) {
@@ -15,7 +16,8 @@ public record OrderResponse(UUID id, OrderStatus status, BigDecimal totalAmount,
     }
 
     public static OrderResponse from(Order order) {
-        return new OrderResponse(order.getId(), order.getStatus(), order.getTotalAmount(), order.getPaymentDeadline(),
+        return new OrderResponse(order.getId(), order.getCustomerId(), order.getStatus(), order.getTotalAmount(),
+                order.getPaymentDeadline(),
                 order.getCreatedAt(), order.getItems()
                         .stream()
                         .map(item -> new Item(item.getProductId(), item.getQty(), item.getUnitPrice())).toList(),

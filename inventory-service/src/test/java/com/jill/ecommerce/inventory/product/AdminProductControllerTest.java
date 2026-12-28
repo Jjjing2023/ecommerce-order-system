@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.tuple;
 
 import java.math.BigDecimal;
+
 import java.util.UUID;
 
 import org.junit.jupiter.api.Test;
@@ -13,6 +14,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
@@ -20,12 +22,15 @@ import org.springframework.test.web.servlet.assertj.MvcTestResult;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.jill.ecommerce.inventory.TestcontainersConfiguration;
+import com.jill.ecommerce.inventory.security.TestTokens;
 
 @SpringBootTest
 @AutoConfigureMockMvc
 @Import(TestcontainersConfiguration.class)
 @Transactional
 public class AdminProductControllerTest {
+
+    private static final String ADMIN_TOKEN = TestTokens.bearer("ADMIN");
 
     @Autowired
     MockMvcTester mvc;
@@ -36,6 +41,7 @@ public class AdminProductControllerTest {
     @Test
     void createActiveProduct() {
         MvcTestResult result = mvc.post().uri("/api/admin/products")
+                .header(HttpHeaders.AUTHORIZATION, ADMIN_TOKEN)
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("""
                             {"name": "Keyboard", "price": "49.99", "availableQty": 10}
@@ -73,6 +79,7 @@ public class AdminProductControllerTest {
         long countBefore = productRepository.count();
 
         MvcTestResult result = mvc.post().uri("/api/admin/products")
+                .header(HttpHeaders.AUTHORIZATION, ADMIN_TOKEN)
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(body)
                 .exchange();
@@ -87,6 +94,7 @@ public class AdminProductControllerTest {
     void updateNameAndPrice() {
         Product product = productRepository.saveAndFlush(new Product("Monitor", new BigDecimal("15.99"), 5));
         MvcTestResult result = mvc.put().uri("/api/admin/products/{id}", product.getId())
+                .header(HttpHeaders.AUTHORIZATION, ADMIN_TOKEN)
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("""
                         {"name": "new_monitor", "price": "20.00"}
@@ -104,6 +112,7 @@ public class AdminProductControllerTest {
     void returnsNotFoundForUnknownProduct() {
         UUID id = UUID.randomUUID();
         MvcTestResult result = mvc.put().uri("/api/admin/products/{id}", id)
+                .header(HttpHeaders.AUTHORIZATION, ADMIN_TOKEN)
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("""
                             {"name": "test", "price": 10.00}
@@ -131,6 +140,7 @@ public class AdminProductControllerTest {
     void rejectsInvalidUpdate(String body) {
         Product product = productRepository.saveAndFlush(new Product("active", new BigDecimal("10.00"), 5));
         MvcTestResult result = mvc.put().uri("/api/admin/products/{id}", product.getId())
+                .header(HttpHeaders.AUTHORIZATION, ADMIN_TOKEN)
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(body)
                 .exchange();
@@ -144,6 +154,7 @@ public class AdminProductControllerTest {
 
     private MvcTestResult patchStock(UUID id, String body) {
         return mvc.patch().uri("/api/admin/products/{id}/stock", id)
+                .header(HttpHeaders.AUTHORIZATION, ADMIN_TOKEN)
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(body)
                 .exchange();
@@ -213,6 +224,7 @@ public class AdminProductControllerTest {
 
     private MvcTestResult patchStatus(UUID id, String body) {
         return mvc.patch().uri("/api/admin/products/{id}/status", id)
+                .header(HttpHeaders.AUTHORIZATION, ADMIN_TOKEN)
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(body)
                 .exchange();

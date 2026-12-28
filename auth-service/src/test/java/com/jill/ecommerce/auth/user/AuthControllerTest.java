@@ -9,6 +9,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.security.oauth2.jwt.Jwt;
@@ -88,6 +89,28 @@ public class AuthControllerTest {
         assertThat(unknownEmail).hasStatus(HttpStatus.UNAUTHORIZED);
         assertThat(wrongPassword).bodyJson().extractingPath("$.detail").isEqualTo("Invalid email or password");
         assertThat(unknownEmail).bodyJson().extractingPath("$.detail").isEqualTo("Invalid email or password");
+    }
+
+    @Test
+    void seededAdminCanLogInWithAdminRole() throws Exception {
+        MvcTestResult result = postLogin("admin@example.com", "admin-password");
+
+        assertThat(result).hasStatus(HttpStatus.OK);
+        String token = JsonPath.read(result.getResponse().getContentAsString(), "$.accessToken");
+        assertThat(jwtDecoder.decode(token).getClaimAsString("role")).isEqualTo("ADMIN");
+    }
+
+    @Test
+    void logoutReturnsNoContentForAuthenticatedUser() throws Exception {
+        userService.register(new RegisterRequest("ivy@example.com", "password123", "1 Main St", "555-0100"));
+        String token = JsonPath.read(postLogin("ivy@example.com", "password123").getResponse().getContentAsString(),
+                "$.accessToken");
+
+        MvcTestResult result = mvc.post().uri("/api/auth/logout")
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
+                .exchange();
+
+        assertThat(result).hasStatus(HttpStatus.NO_CONTENT);
     }
 
     private MvcTestResult postRegister(String email, String password) {

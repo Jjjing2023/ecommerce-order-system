@@ -106,6 +106,8 @@
             <JWT_PRIVATE_KEY_LOCATION>classpath:jwt/test-private.pem</JWT_PRIVATE_KEY_LOCATION>
             <JWT_PUBLIC_KEY_LOCATION>classpath:jwt/test-public.pem</JWT_PUBLIC_KEY_LOCATION>
             <DATA_ENCRYPTION_KEY>u+34w0J0baJI9k6xrg6wdAAvZ12xH4xUNJ/0vM7lvmo=</DATA_ENCRYPTION_KEY>
+            <ADMIN_EMAIL>admin@example.com</ADMIN_EMAIL>
+            <ADMIN_PASSWORD_HASH>$2y$10$5ap2W7PLfs43ZmTdco7hveOkwzCkijFaJjItxGUNZ7j46aoE0W1qK</ADMIN_PASSWORD_HASH>
           </environmentVariables>
         </configuration>
       </plugin>

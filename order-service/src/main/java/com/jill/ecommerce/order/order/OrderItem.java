@@ -38,6 +38,10 @@ public class OrderItem {
         this.qty = qty;
     }
 
+    void setUnitPrice(BigDecimal unitPrice) {
+        this.unitPrice = unitPrice;
+    }
+
     public UUID getProductId() {
         return id.getProductId();
     }

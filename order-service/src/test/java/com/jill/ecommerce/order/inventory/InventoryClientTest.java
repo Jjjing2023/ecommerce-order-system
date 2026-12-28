@@ -8,6 +8,7 @@ import static org.springframework.test.web.client.match.MockRestRequestMatchers.
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.requestTo;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withException;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withStatus;
+import static org.springframework.test.web.client.response.MockRestResponseCreators.withServerError;
 
 import java.net.SocketTimeoutException;
 import java.util.List;
@@ -75,6 +76,14 @@ public class InventoryClientTest {
         assertThatThrownBy(() -> client.reserve(ORDER_ID, List.of(new ReserveItem(PRODUCT_ID, 2))))
                 .isInstanceOf(ReservationRejectedException.class)
                 .hasMessage("Product " + PRODUCT_ID + " cannot be reserved");
+    }
+
+    @Test
+    void throwsUnavailableWhenInventoryFails() {
+        server.expect(requestTo(URL)).andRespond(withServerError());
+
+        assertThatThrownBy(() -> client.reserve(ORDER_ID, List.of(new ReserveItem(PRODUCT_ID, 2))))
+                .isInstanceOf(InventoryUnavailableException.class);
     }
 
     @Test

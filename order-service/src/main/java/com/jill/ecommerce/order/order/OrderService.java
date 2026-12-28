@@ -1,0 +1,98 @@
+package com.jill.ecommerce.order.order;
+
+import java.time.Duration;
+import java.time.Instant;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.TreeMap;
+import java.util.UUID;
+import java.util.function.Consumer;
+import java.util.stream.Collectors;
+
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.support.TransactionTemplate;
+
+import com.jill.ecommerce.order.inventory.InventoryClient;
+import com.jill.ecommerce.order.inventory.InventoryUnavailableException;
+import com.jill.ecommerce.order.inventory.ReservationRejectedException;
+import com.jill.ecommerce.order.inventory.ReserveItem;
+import com.jill.ecommerce.order.inventory.ReservedItem;
+
+@Service
+public class OrderService {
+    private static final Logger log = LoggerFactory.getLogger(OrderService.class);
+
+    private final OrderRepository orderRepository;
+    private final InventoryClient inventoryClient;
+    private final TransactionTemplate transactionTemplate;
+    private final Duration paymentTimeout;
+
+    public OrderService(OrderRepository orderRepository, InventoryClient inventoryClient,
+            TransactionTemplate transactionTemplate, @Value("${order.payment-timeout}") Duration paymentTimeout) {
+        this.orderRepository = orderRepository;
+        this.inventoryClient = inventoryClient;
+        this.transactionTemplate = transactionTemplate;
+        this.paymentTimeout = paymentTimeout;
+    }
+
+    public OrderResponse placeOrder(UUID customerId, String idempotencyKey, List<OrderItemRequest> items) {
+        Optional<OrderResponse> existing = findByIdempotencyKey(customerId, idempotencyKey);
+        if (existing.isPresent()) {
+            log.info("Order {} returned for repeated idempotency key", existing.get().id());
+            return existing.get();
+        }
+
+        Map<UUID, Integer> qtyByProductId = items.stream()
+                .collect(Collectors.toMap(
+                        OrderItemRequest::productId, OrderItemRequest::qty, Integer::sum, TreeMap::new));
+
+        UUID orderId;
+        try {
+            orderId = transactionTemplate.execute(status -> {
+                Order order = new Order(customerId, idempotencyKey);
+                qtyByProductId.forEach(order::addItem);
+                return orderRepository.saveAndFlush(order).getId();
+            });
+        } catch (DataIntegrityViolationException e) {
+            log.info("Concurrent request with the same idempotency key; returning the existing order");
+            return findByIdempotencyKey(customerId, idempotencyKey).orElseThrow();
+        }
+        log.info("Order {} created for customer {}", orderId, customerId);
+
+        List<ReserveItem> reserveItems = qtyByProductId.entrySet().stream()
+                .map(entry -> new ReserveItem(entry.getKey(), entry.getValue()))
+                .toList();
+        try {
+            List<ReservedItem> reserved = inventoryClient.reserve(orderId, reserveItems);
+            return update(orderId, order -> order.markPaymentPending(reserved, Instant.now().plus(paymentTimeout)));
+        } catch (ReservationRejectedException e) {
+            return update(orderId, order -> order.reject(e.getMessage()));
+        } catch (InventoryUnavailableException e) {
+            log.warn("Order {} stays CREATED because inventory is unavailable; it will be retried", orderId, e);
+            return transactionTemplate
+                    .execute(status -> OrderResponse.from(orderRepository.findById(orderId).orElseThrow()));
+        }
+    }
+
+    private Optional<OrderResponse> findByIdempotencyKey(UUID customerId, String idempotencyKey) {
+        return transactionTemplate.execute(status -> orderRepository
+                .findByCustomerIdAndIdempotencyKey(customerId, idempotencyKey)
+                .map(OrderResponse::from));
+    }
+
+    private OrderResponse update(UUID orderId, Consumer<Order> change) {
+        return transactionTemplate.execute(status -> {
+            Order order = orderRepository.findById(orderId).orElseThrow();
+            change.accept(order);
+            orderRepository.saveAndFlush(order);
+            log.info("Order {} moved to {}", orderId, order.getStatus());
+            return OrderResponse.from(order);
+        });
+    }
+
+}

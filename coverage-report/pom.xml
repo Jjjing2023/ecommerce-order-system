@@ -23,6 +23,11 @@
       <artifactId>auth-service</artifactId>
       <version>${project.version}</version>
     </dependency>
+    <dependency>
+      <groupId>com.jill.ecommerce</groupId>
+      <artifactId>order-service</artifactId>
+      <version>${project.version}</version>
+    </dependency>
   </dependencies>
 
   <build>

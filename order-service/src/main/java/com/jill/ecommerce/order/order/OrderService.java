@@ -15,6 +15,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import com.jill.ecommerce.order.inventory.InventoryClient;
@@ -77,6 +78,20 @@ public class OrderService {
             return transactionTemplate
                     .execute(status -> OrderResponse.from(orderRepository.findById(orderId).orElseThrow()));
         }
+    }
+
+    @Transactional(readOnly = true)
+    public List<OrderResponse> getOrders(UUID customerId) {
+        return orderRepository.findByCustomerIdOrderByCreatedAtDesc(customerId).stream()
+                .map(OrderResponse::from)
+                .toList();
+    }
+
+    @Transactional(readOnly = true)
+    public OrderResponse getOrder(UUID customerId, UUID orderId) {
+        return orderRepository.findByIdAndCustomerId(orderId, customerId)
+                .map(OrderResponse::from)
+                .orElseThrow(() -> new OrderNotFoundException(orderId));
     }
 
     private Optional<OrderResponse> findByIdempotencyKey(UUID customerId, String idempotencyKey) {

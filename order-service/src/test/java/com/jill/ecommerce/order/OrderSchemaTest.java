@@ -17,7 +17,7 @@ import org.springframework.transaction.annotation.Transactional;
 @Transactional
 public class OrderSchemaTest {
 
-    private static final String INSERT_ORDER = "INSERT INTO orders (customer_id, idempotency_key, status) VALUES (?, ?, ?)";
+    private static final String INSERT_ORDER = "INSERT INTO orders (customer_id, idempotency_key, payment_token, status) VALUES (?, ?, 'tok_success', ?)";
 
     @Autowired
     JdbcTemplate jdbcTemplate;

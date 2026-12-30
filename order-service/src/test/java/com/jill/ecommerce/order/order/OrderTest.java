@@ -15,7 +15,7 @@ class OrderTest {
 
     @Test
     void refusesTransitionFromFinalStatus() {
-        Order order = new Order(UUID.randomUUID(), "key-1");
+        Order order = new Order(UUID.randomUUID(), "key-1", "tok_success");
         order.reject("Out of stock");
 
         assertThatThrownBy(() -> order.reject("Again"))
@@ -24,7 +24,7 @@ class OrderTest {
 
     @Test
     void refusesReservationMissingAnOrderedProduct() {
-        Order order = new Order(UUID.randomUUID(), "key-1");
+        Order order = new Order(UUID.randomUUID(), "key-1", "tok_success");
         order.addItem(UUID.randomUUID(), 1);
 
         assertThatThrownBy(() -> order.markPaymentPending(

@@ -34,7 +34,7 @@ import com.jill.ecommerce.order.security.TestTokens;
 public class OrderControllerTest {
     private static final UUID KEYBOARD = UUID.fromString("00000000-0000-0000-0000-000000000001");
     private static final String BODY = """
-            {"items": [{"productId": "%s", "qty": 2}]}
+                        {"items": [{"productId": "%s", "qty": 2}], "paymentToken": "tok_success"}
             """.formatted(KEYBOARD);
 
     @Autowired
@@ -93,6 +93,8 @@ public class OrderControllerTest {
     @ParameterizedTest
     @ValueSource(strings = {
             """
+                    {"items": [{"productId": "00000000-0000-0000-0000-000000000001", "qty": 1}]}""",
+            """
                     {"items": []}""",
             """
                     {"items": [{"qty": 1}]}""",
@@ -125,9 +127,9 @@ public class OrderControllerTest {
     @Test
     void listsOnlyOwnOrdersNewestFirst() {
         UUID alice = UUID.randomUUID();
-        Order older = orderRepository.saveAndFlush(new Order(alice, "key-1"));
-        Order newer = orderRepository.saveAndFlush(new Order(alice, "key-2"));
-        orderRepository.saveAndFlush(new Order(UUID.randomUUID(), "key-1"));
+        Order older = orderRepository.saveAndFlush(new Order(alice, "key-1", "tok_success"));
+        Order newer = orderRepository.saveAndFlush(new Order(alice, "key-2", "tok_success"));
+        orderRepository.saveAndFlush(new Order(UUID.randomUUID(), "key-1", "tok_success"));
 
         MvcTestResult result = mvc.get().uri("/api/orders")
                 .header(HttpHeaders.AUTHORIZATION, TestTokens.bearer(alice, "CUSTOMER"))
@@ -141,7 +143,7 @@ public class OrderControllerTest {
     @Test
     void returnsOwnOrderWithHistory() {
         UUID alice = UUID.randomUUID();
-        Order order = orderRepository.saveAndFlush(new Order(alice, "key-1"));
+        Order order = orderRepository.saveAndFlush(new Order(alice, "key-1", "tok_success"));
 
         MvcTestResult result = mvc.get().uri("/api/orders/{id}", order.getId())
                 .header(HttpHeaders.AUTHORIZATION, TestTokens.bearer(alice, "CUSTOMER"))
@@ -154,7 +156,7 @@ public class OrderControllerTest {
 
     @Test
     void returnsNotFoundForAnotherCustomersOrder() {
-        Order bobsOrder = orderRepository.saveAndFlush(new Order(UUID.randomUUID(), "key-1"));
+        Order bobsOrder = orderRepository.saveAndFlush(new Order(UUID.randomUUID(), "key-1", "tok_success"));
 
         MvcTestResult result = mvc.get().uri("/api/orders/{id}", bobsOrder.getId())
                 .header(HttpHeaders.AUTHORIZATION, TestTokens.bearer(UUID.randomUUID(), "CUSTOMER"))

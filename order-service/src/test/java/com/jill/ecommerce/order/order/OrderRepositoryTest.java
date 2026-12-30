@@ -28,7 +28,7 @@ class OrderRepositoryTest {
     void savesOrderWithItemsAndHistoryAndFindsItByIdempotencyKey() {
         UUID customerId = UUID.randomUUID();
         UUID productId = UUID.randomUUID();
-        Order order = new Order(customerId, "key-1");
+        Order order = new Order(customerId, "key-1", "tok_success");
         order.addItem(productId, 2);
         orderRepository.saveAndFlush(order);
         entityManager.clear();
@@ -53,7 +53,7 @@ class OrderRepositoryTest {
 
     @Test
     void findByIdempotencyKeyIsScopedToCustomer() {
-        orderRepository.saveAndFlush(new Order(UUID.randomUUID(), "key-1"));
+        orderRepository.saveAndFlush(new Order(UUID.randomUUID(), "key-1", "tok_success"));
 
         assertThat(orderRepository.findByCustomerIdAndIdempotencyKey(UUID.randomUUID(), "key-1")).isEmpty();
     }

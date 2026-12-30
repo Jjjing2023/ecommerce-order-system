@@ -47,7 +47,8 @@ public class OrderService {
         this.outbox = outbox;
     }
 
-    public OrderResponse placeOrder(UUID customerId, String idempotencyKey, List<OrderItemRequest> items) {
+    public OrderResponse placeOrder(UUID customerId, String idempotencyKey, String paymentToken,
+            List<OrderItemRequest> items) {
         Optional<OrderResponse> existing = findByIdempotencyKey(customerId, idempotencyKey);
         if (existing.isPresent()) {
             log.info("Order {} returned for repeated idempotency key", existing.get().id());
@@ -61,7 +62,7 @@ public class OrderService {
         UUID orderId;
         try {
             orderId = transactionTemplate.execute(status -> {
-                Order order = new Order(customerId, idempotencyKey);
+                Order order = new Order(customerId, idempotencyKey, paymentToken);
                 qtyByProductId.forEach(order::addItem);
                 return orderRepository.saveAndFlush(order).getId();
             });
@@ -79,7 +80,7 @@ public class OrderService {
             return update(orderId, order -> {
                 order.markPaymentPending(reserved, Instant.now().plus(paymentTimeout));
                 outbox.add(orderId, KafkaTopicConfig.PAYMENT_COMMANDS,
-                        new RequestPayment(orderId, order.getTotalAmount()));
+                        new RequestPayment(orderId, order.getTotalAmount(), order.getPaymentToken()));
             });
         } catch (ReservationRejectedException e) {
             return update(orderId, order -> order.reject(e.getMessage()));

@@ -50,7 +50,7 @@ class OrderServiceTest {
                 new ReservedItem(KEYBOARD, 2, new BigDecimal("49.99")),
                 new ReservedItem(MOUSE, 1, new BigDecimal("19.99"))));
 
-        OrderResponse order = orderService.placeOrder(UUID.randomUUID(), "key-1", List.of(
+        OrderResponse order = orderService.placeOrder(UUID.randomUUID(), "key-1", "tok_success", List.of(
                 new OrderItemRequest(KEYBOARD, 2), new OrderItemRequest(MOUSE, 1)));
 
         assertThat(order.status()).isEqualTo(OrderStatus.PAYMENT_PENDING);
@@ -66,7 +66,8 @@ class OrderServiceTest {
         assertThat(outboxEventRepository.findByOrderId(order.id())).singleElement().satisfies(event -> {
             assertThat(event.getTopic()).isEqualTo("payment.commands");
             assertThat(event.getEventType()).isEqualTo("RequestPayment");
-            assertThat(event.getPayload()).contains(order.id().toString(), "\"amount\":119.97");
+            assertThat(event.getPayload())
+                    .contains(order.id().toString(), "\"amount\":119.97", "\"paymentToken\":\"tok_success\"");
         });
     }
 
@@ -75,7 +76,7 @@ class OrderServiceTest {
         when(inventoryClient.reserve(any(), any()))
                 .thenThrow(new ReservationRejectedException("Product " + KEYBOARD + " cannot be reserved"));
 
-        OrderResponse order = orderService.placeOrder(UUID.randomUUID(), "key-1",
+        OrderResponse order = orderService.placeOrder(UUID.randomUUID(), "key-1", "tok_success",
                 List.of(new OrderItemRequest(KEYBOARD, 2)));
 
         assertThat(order.status()).isEqualTo(OrderStatus.REJECTED);
@@ -94,7 +95,7 @@ class OrderServiceTest {
         when(inventoryClient.reserve(any(), any()))
                 .thenThrow(new InventoryUnavailableException(new RuntimeException("timeout")));
 
-        OrderResponse order = orderService.placeOrder(UUID.randomUUID(), "key-1",
+        OrderResponse order = orderService.placeOrder(UUID.randomUUID(), "key-1", "tok_success",
                 List.of(new OrderItemRequest(KEYBOARD, 2)));
 
         assertThat(order.status()).isEqualTo(OrderStatus.CREATED);
@@ -108,8 +109,8 @@ class OrderServiceTest {
         UUID customerId = UUID.randomUUID();
         List<OrderItemRequest> items = List.of(new OrderItemRequest(KEYBOARD, 1));
 
-        OrderResponse first = orderService.placeOrder(customerId, "key-1", items);
-        OrderResponse retransmitted = orderService.placeOrder(customerId, "key-1", items);
+        OrderResponse first = orderService.placeOrder(customerId, "key-1", "tok_success", items);
+        OrderResponse retransmitted = orderService.placeOrder(customerId, "key-1", "tok_success", items);
 
         assertThat(retransmitted.id()).isEqualTo(first.id());
         verify(inventoryClient, times(1)).reserve(any(), any());
@@ -122,8 +123,8 @@ class OrderServiceTest {
         UUID customerId = UUID.randomUUID();
         List<OrderItemRequest> items = List.of(new OrderItemRequest(KEYBOARD, 1));
 
-        OrderResponse first = orderService.placeOrder(customerId, "key-1", items);
-        OrderResponse second = orderService.placeOrder(customerId, "key-2", items);
+        OrderResponse first = orderService.placeOrder(customerId, "key-1", "tok_success", items);
+        OrderResponse second = orderService.placeOrder(customerId, "key-2", "tok_success", items);
 
         assertThat(second.id()).isNotEqualTo(first.id());
         verify(inventoryClient, times(2)).reserve(any(), any());
@@ -134,7 +135,7 @@ class OrderServiceTest {
         when(inventoryClient.reserve(any(), any()))
                 .thenReturn(List.of(new ReservedItem(KEYBOARD, 3, new BigDecimal("10.00"))));
 
-        OrderResponse order = orderService.placeOrder(UUID.randomUUID(), "key-1", List.of(
+        OrderResponse order = orderService.placeOrder(UUID.randomUUID(), "key-1", "tok_success", List.of(
                 new OrderItemRequest(KEYBOARD, 1), new OrderItemRequest(KEYBOARD, 2)));
 
         assertThat(order.items()).singleElement().satisfies(item -> assertThat(item.qty()).isEqualTo(3));

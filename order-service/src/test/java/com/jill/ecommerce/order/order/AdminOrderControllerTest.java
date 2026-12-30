@@ -36,7 +36,7 @@ class AdminOrderControllerTest {
     @Test
     void adminSeesOrdersOfAllCustomers() {
         UUID customerId = UUID.randomUUID();
-        Order order = orderRepository.saveAndFlush(new Order(customerId, "key-1"));
+        Order order = orderRepository.saveAndFlush(new Order(customerId, "key-1", "tok_success"));
 
         MvcTestResult result = mvc.get().uri("/api/admin/orders")
                 .header(HttpHeaders.AUTHORIZATION, TestTokens.bearer(UUID.randomUUID(), "ADMIN"))

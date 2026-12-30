@@ -33,7 +33,7 @@ public class OrderController {
             @RequestHeader("Idempotency-Key") @NotBlank @Size(max = 100) String idempotencyKey,
             @Valid @RequestBody PlaceOrderRequest request) {
         OrderResponse order = orderService.placeOrder(
-                UUID.fromString(jwt.getSubject()), idempotencyKey, request.items());
+                UUID.fromString(jwt.getSubject()), idempotencyKey, request.paymentToken(), request.items());
         return ResponseEntity.accepted().body(order);
     }
 

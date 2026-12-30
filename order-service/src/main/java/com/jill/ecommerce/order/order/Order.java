@@ -44,6 +44,8 @@ public class Order {
 
     private String idempotencyKey;
 
+    private String paymentToken;
+
     @Enumerated(EnumType.STRING)
     private OrderStatus status;
 
@@ -67,9 +69,10 @@ public class Order {
     @OrderBy("createdAt ASC")
     private List<OrderStatusHistory> history = new ArrayList<>();
 
-    public Order(UUID customerId, String idempotencyKey) {
+    public Order(UUID customerId, String idempotencyKey, String paymentToken) {
         this.customerId = customerId;
         this.idempotencyKey = idempotencyKey;
+        this.paymentToken = paymentToken;
         this.status = OrderStatus.CREATED;
         history.add(new OrderStatusHistory(this, null, OrderStatus.CREATED, "Order created"));
     }

@@ -23,6 +23,9 @@ import com.jill.ecommerce.order.inventory.InventoryUnavailableException;
 import com.jill.ecommerce.order.inventory.ReservationRejectedException;
 import com.jill.ecommerce.order.inventory.ReserveItem;
 import com.jill.ecommerce.order.inventory.ReservedItem;
+import com.jill.ecommerce.order.messaging.KafkaTopicConfig;
+import com.jill.ecommerce.order.messaging.Outbox;
+import com.jill.ecommerce.order.messaging.RequestPayment;
 
 @Service
 public class OrderService {
@@ -32,13 +35,16 @@ public class OrderService {
     private final InventoryClient inventoryClient;
     private final TransactionTemplate transactionTemplate;
     private final Duration paymentTimeout;
+    private final Outbox outbox;
 
     public OrderService(OrderRepository orderRepository, InventoryClient inventoryClient,
-            TransactionTemplate transactionTemplate, @Value("${order.payment-timeout}") Duration paymentTimeout) {
+            TransactionTemplate transactionTemplate, @Value("${order.payment-timeout}") Duration paymentTimeout,
+            Outbox outbox) {
         this.orderRepository = orderRepository;
         this.inventoryClient = inventoryClient;
         this.transactionTemplate = transactionTemplate;
         this.paymentTimeout = paymentTimeout;
+        this.outbox = outbox;
     }
 
     public OrderResponse placeOrder(UUID customerId, String idempotencyKey, List<OrderItemRequest> items) {
@@ -70,7 +76,11 @@ public class OrderService {
                 .toList();
         try {
             List<ReservedItem> reserved = inventoryClient.reserve(orderId, reserveItems);
-            return update(orderId, order -> order.markPaymentPending(reserved, Instant.now().plus(paymentTimeout)));
+            return update(orderId, order -> {
+                order.markPaymentPending(reserved, Instant.now().plus(paymentTimeout));
+                outbox.add(orderId, KafkaTopicConfig.PAYMENT_COMMANDS,
+                        new RequestPayment(orderId, order.getTotalAmount()));
+            });
         } catch (ReservationRejectedException e) {
             return update(orderId, order -> order.reject(e.getMessage()));
         } catch (InventoryUnavailableException e) {

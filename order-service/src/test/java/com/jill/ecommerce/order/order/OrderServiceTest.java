@@ -26,6 +26,7 @@ import com.jill.ecommerce.order.inventory.InventoryUnavailableException;
 import com.jill.ecommerce.order.inventory.ReservationRejectedException;
 import com.jill.ecommerce.order.inventory.ReserveItem;
 import com.jill.ecommerce.order.inventory.ReservedItem;
+import com.jill.ecommerce.order.messaging.OutboxEventRepository;
 
 @SpringBootTest
 @Import(TestcontainersConfiguration.class)
@@ -36,6 +37,9 @@ class OrderServiceTest {
 
     @Autowired
     OrderService orderService;
+
+    @Autowired
+    OutboxEventRepository outboxEventRepository;
 
     @MockitoBean
     InventoryClient inventoryClient;
@@ -58,6 +62,12 @@ class OrderServiceTest {
         assertThat(order.history()).extracting(OrderResponse.StatusChange::toStatus)
                 .containsExactly(OrderStatus.CREATED, OrderStatus.PAYMENT_PENDING);
         verify(inventoryClient).reserve(eq(order.id()), any());
+
+        assertThat(outboxEventRepository.findByOrderId(order.id())).singleElement().satisfies(event -> {
+            assertThat(event.getTopic()).isEqualTo("payment.commands");
+            assertThat(event.getEventType()).isEqualTo("RequestPayment");
+            assertThat(event.getPayload()).contains(order.id().toString(), "\"amount\":119.97");
+        });
     }
 
     @Test
@@ -75,6 +85,8 @@ class OrderServiceTest {
             assertThat(change.toStatus()).isEqualTo(OrderStatus.REJECTED);
             assertThat(change.reason()).isEqualTo("Product " + KEYBOARD + " cannot be reserved");
         });
+
+        assertThat(outboxEventRepository.findByOrderId(order.id())).isEmpty();
     }
 
     @Test

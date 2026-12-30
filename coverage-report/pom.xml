@@ -28,6 +28,11 @@
       <artifactId>order-service</artifactId>
       <version>${project.version}</version>
     </dependency>
+    <dependency>
+      <groupId>com.jill.ecommerce</groupId>
+      <artifactId>payment-service</artifactId>
+      <version>${project.version}</version>
+    </dependency>
   </dependencies>
 
   <build>

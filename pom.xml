@@ -19,6 +19,7 @@
     <module>inventory-service</module>
     <module>auth-service</module>
     <module>order-service</module>
+    <module>payment-service</module>
     <module>coverage-report</module>
   </modules>
 

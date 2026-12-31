@@ -1,5 +1,6 @@
 package com.jill.ecommerce.order.order;
 
+import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -15,5 +16,7 @@ public interface OrderRepository extends JpaRepository<Order, UUID> {
     Optional<Order> findByIdAndCustomerId(UUID id, UUID customerId);
 
     List<Order> findTop100ByOrderByCreatedAtDesc();
+
+    List<Order> findTop100ByStatusAndPaymentDeadlineBeforeOrderByPaymentDeadlineAsc(OrderStatus status, Instant now);
 
 }

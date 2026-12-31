@@ -26,6 +26,7 @@ import com.jill.ecommerce.order.inventory.ReservedItem;
 import com.jill.ecommerce.order.messaging.ConfirmReservation;
 import com.jill.ecommerce.order.messaging.KafkaTopicConfig;
 import com.jill.ecommerce.order.messaging.Outbox;
+import com.jill.ecommerce.order.messaging.RefundPayment;
 import com.jill.ecommerce.order.messaging.ReleaseReservation;
 import com.jill.ecommerce.order.messaging.RequestPayment;
 
@@ -94,9 +95,20 @@ public class OrderService {
     }
 
     public void completePayment(UUID orderId) {
-        applyPaymentResult(orderId, order -> {
-            order.complete();
-            outbox.add(orderId, KafkaTopicConfig.INVENTORY_COMMANDS, new ConfirmReservation(orderId));
+        transactionTemplate.executeWithoutResult(status -> {
+            Order order = orderRepository.findById(orderId).orElseThrow(() -> new OrderNotFoundException(orderId));
+            switch (order.getStatus()) {
+                case PAYMENT_PENDING -> {
+                    order.complete();
+                    outbox.add(orderId, KafkaTopicConfig.INVENTORY_COMMANDS, new ConfirmReservation(orderId));
+                    orderRepository.saveAndFlush(order);
+                }
+                case CANCELLED -> {
+                    outbox.add(orderId, KafkaTopicConfig.PAYMENT_COMMANDS, new RefundPayment(orderId));
+                    log.warn("Order {} is already CANCELLED; refunding the late payment", orderId);
+                }
+                default -> log.info("Order {} is already {}; payment result ignored", orderId, order.getStatus());
+            }
         });
     }
 

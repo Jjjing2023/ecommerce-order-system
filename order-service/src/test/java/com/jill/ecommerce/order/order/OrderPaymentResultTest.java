@@ -74,6 +74,19 @@ class OrderPaymentResultTest {
         assertThat(outboxEventRepository.findByOrderId(order.id())).hasSize(2);
     }
 
+    @Test
+    void refundsLatePaymentWhenOrderIsAlreadyCancelled() {
+        OrderResponse order = placePendingOrder();
+        orderService.failPayment(order.id(), "Payment timed out");
+
+        orderService.completePayment(order.id());
+
+        assertThat(orderService.getOrder(order.customerId(), order.id()).status())
+                .isEqualTo(OrderStatus.CANCELLED);
+        assertThat(outboxEventRepository.findByOrderId(order.id())).extracting(OutboxEvent::getEventType)
+                .containsExactlyInAnyOrder("RequestPayment", "ReleaseReservation", "RefundPayment");
+    }
+
     private OrderResponse placePendingOrder() {
         when(inventoryClient.reserve(any(), any()))
                 .thenReturn(List.of(new ReservedItem(KEYBOARD, 1, new BigDecimal("49.99"))));

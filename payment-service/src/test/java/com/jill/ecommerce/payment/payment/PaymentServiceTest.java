@@ -15,6 +15,7 @@ import com.jill.ecommerce.payment.gateway.ChargeStatus;
 import com.jill.ecommerce.payment.gateway.PaymentGateway;
 import com.jill.ecommerce.payment.messaging.OutboxEvent;
 import com.jill.ecommerce.payment.messaging.OutboxEventRepository;
+import com.jill.ecommerce.payment.messaging.RefundPayment;
 import com.jill.ecommerce.payment.messaging.RequestPayment;
 
 @SpringBootTest
@@ -107,6 +108,31 @@ class PaymentServiceTest {
         assertThat(paymentRepository.findByOrderId(orderId).orElseThrow().getStatus())
                 .isEqualTo(PaymentStatus.SUCCEEDED);
         assertThat(gateway.query(orderId.toString())).contains(ChargeStatus.SUCCEEDED);
+    }
+
+    @Test
+    void refundsSucceededPaymentOnlyOnce() {
+        UUID orderId = UUID.randomUUID();
+        paymentService.requestPayment(new RequestPayment(orderId, AMOUNT, "tok_success"));
+
+        paymentService.refundPayment(new RefundPayment(orderId));
+        paymentService.refundPayment(new RefundPayment(orderId));
+
+        assertThat(paymentRepository.findByOrderId(orderId).orElseThrow().getStatus())
+                .isEqualTo(PaymentStatus.REFUNDED);
+        assertThat(gateway.query(orderId.toString())).contains(ChargeStatus.REFUNDED);
+    }
+
+    @Test
+    void ignoresRefundOfPaymentThatWasNotCharged() {
+        UUID orderId = UUID.randomUUID();
+        paymentService.requestPayment(new RequestPayment(orderId, AMOUNT, "tok_decline"));
+
+        paymentService.refundPayment(new RefundPayment(orderId));
+        paymentService.refundPayment(new RefundPayment(UUID.randomUUID()));
+
+        assertThat(paymentRepository.findByOrderId(orderId).orElseThrow().getStatus())
+                .isEqualTo(PaymentStatus.FAILED);
     }
 
 }

@@ -57,19 +57,23 @@ public class Payment {
     }
 
     public void markSucceeded() {
-        transitionTo(PaymentStatus.SUCCEEDED, null);
+        transitionTo(PaymentStatus.PENDING, PaymentStatus.SUCCEEDED, null);
     }
 
     public void markFailed(String reason) {
-        transitionTo(PaymentStatus.FAILED, reason);
+        transitionTo(PaymentStatus.PENDING, PaymentStatus.FAILED, reason);
     }
 
     public void markUnknown() {
-        transitionTo(PaymentStatus.UNKNOWN, null);
+        transitionTo(PaymentStatus.PENDING, PaymentStatus.UNKNOWN, null);
     }
 
-    private void transitionTo(PaymentStatus target, String reason) {
-        if (status != PaymentStatus.PENDING) {
+    public void markRefunded() {
+        transitionTo(PaymentStatus.SUCCEEDED, PaymentStatus.REFUNDED, null);
+    }
+
+    private void transitionTo(PaymentStatus expected, PaymentStatus target, String reason) {
+        if (status != expected) {
             throw new IllegalStateException("Cannot move payment " + id + " from " + status + " to " + target);
         }
         this.status = target;

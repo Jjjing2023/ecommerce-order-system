@@ -52,6 +52,19 @@ public class PaymentCommandListenerTest {
     }
 
     @Test
+    void refundsWhenRefundPaymentArrives() throws Exception {
+        UUID orderId = UUID.randomUUID();
+        send(orderId, "RequestPayment", """
+                {"orderId": "%s", "amount": 49.99, "paymentToken": "tok_success"}""".formatted(orderId));
+        assertThat(waitForPayment(orderId)).isPresent();
+
+        send(orderId, "RefundPayment", """
+                {"orderId": "%s"}""".formatted(orderId));
+
+        assertThat(waitForStatus(orderId, PaymentStatus.REFUNDED)).isTrue();
+    }
+
+    @Test
     void movesUnknownCommandToDeadLetterTopic() throws Exception {
         UUID orderId = UUID.randomUUID();
 
@@ -87,6 +100,17 @@ public class PaymentCommandListenerTest {
             Thread.onSpinWait();
         }
         return Optional.empty();
+    }
+
+    private boolean waitForStatus(UUID orderId, PaymentStatus expected) {
+        Instant deadline = Instant.now().plusSeconds(20);
+        while (Instant.now().isBefore(deadline)) {
+            if (paymentRepository.findByOrderId(orderId).map(Payment::getStatus).orElse(null) == expected) {
+                return true;
+            }
+            Thread.onSpinWait();
+        }
+        return false;
     }
 
     private ConsumerRecord<String, String> pollForKey(String topic, String key) {

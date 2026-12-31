@@ -14,6 +14,7 @@ import com.jill.ecommerce.payment.messaging.KafkaTopicConfig;
 import com.jill.ecommerce.payment.messaging.Outbox;
 import com.jill.ecommerce.payment.messaging.PaymentFailed;
 import com.jill.ecommerce.payment.messaging.PaymentSucceeded;
+import com.jill.ecommerce.payment.messaging.RefundPayment;
 import com.jill.ecommerce.payment.messaging.RequestPayment;
 
 @Service
@@ -65,9 +66,18 @@ public class PaymentService {
                         new PaymentFailed(p.getOrderId(), p.getFailureReason()));
             });
             case PENDING -> update(payment, Payment::markUnknown);
-
         }
+    }
 
+    public void refundPayment(RefundPayment command) {
+        Payment payment = transactionTemplate.execute(
+                status -> paymentRepository.findByOrderId(command.orderId()).orElse(null));
+        if (payment == null || payment.getStatus() != PaymentStatus.SUCCEEDED) {
+            log.info("Payment for order {} is not refundable; refund requests ignored", command.orderId());
+            return;
+        }
+        gateway.refund(command.orderId().toString());
+        update(payment, Payment::markRefunded);
     }
 
     private void update(Payment payment, Consumer<Payment> change) {

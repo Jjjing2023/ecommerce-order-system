@@ -18,4 +18,12 @@ class PaymentTest {
                 .isInstanceOf(IllegalStateException.class);
     }
 
+    @Test
+    void refusesRefundOfPaymentThatDidNotSucceed() {
+        Payment payment = new Payment(UUID.randomUUID(), new BigDecimal("49.99"), "tok_decline");
+        payment.markFailed("Declined by payment provider");
+
+        assertThatThrownBy(payment::markRefunded).isInstanceOf(IllegalStateException.class);
+    }
+
 }

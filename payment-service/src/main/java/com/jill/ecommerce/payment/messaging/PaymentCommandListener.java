@@ -33,9 +33,10 @@ public class PaymentCommandListener {
         switch (eventType) {
             case "RequestPayment" ->
                 paymentService.requestPayment(jsonMapper.readValue(record.value(), RequestPayment.class));
+            case "RefundPayment" ->
+                paymentService.refundPayment(jsonMapper.readValue(record.value(), RefundPayment.class));
             default -> throw new IllegalArgumentException("Unknown payment command type: " + eventType);
         }
-
     }
 
     private static String eventType(ConsumerRecord<String, String> record) {

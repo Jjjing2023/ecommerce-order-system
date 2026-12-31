@@ -3,6 +3,7 @@ package com.jill.ecommerce.payment.gateway;
 import java.math.BigDecimal;
 import java.util.Optional;
 
+import org.aspectj.apache.bcel.classfile.Module.Provide;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
@@ -49,6 +50,14 @@ public class MockPaymentGateway implements PaymentGateway {
             charge.settle();
             return charge.getStatus();
         });
+    }
 
+    @Override
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public void refund(String idempotencyKey) {
+        ProviderCharge charge = repository.findById(idempotencyKey)
+                .orElseThrow(() -> new IllegalStateException("No charge " + idempotencyKey + " to refund"));
+        charge.refund();
+        log.info("Provider refunded charge {}", idempotencyKey);
     }
 }

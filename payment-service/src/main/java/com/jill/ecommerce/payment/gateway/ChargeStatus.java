@@ -1,5 +1,5 @@
 package com.jill.ecommerce.payment.gateway;
 
 public enum ChargeStatus {
-    SUCCEEDED, DECLINED, PENDING
+    SUCCEEDED, DECLINED, PENDING, REFUNDED
 }

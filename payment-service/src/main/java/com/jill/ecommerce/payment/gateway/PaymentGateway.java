@@ -7,4 +7,6 @@ public interface PaymentGateway {
     ChargeStatus charge(String idempotencyKey, BigDecimal amount, String paymentToken);
 
     Optional<ChargeStatus> query(String idempotencyKey);
+
+    void refund(String idempotencyKey);
 }

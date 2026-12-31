@@ -65,14 +65,34 @@ class MockPaymentGatewayTest {
         assertThat(gateway.query(newKey())).isEmpty();
     }
 
-    private static String newKey() {
-        return UUID.randomUUID().toString();
-    }
-
     @Test
     void declinesWithDeclineOrUnknownToken() {
         assertThat(gateway.charge(newKey(), AMOUNT, "tok_decline")).isEqualTo(ChargeStatus.DECLINED);
         assertThat(gateway.charge(newKey(), AMOUNT, "tok_unknown")).isEqualTo(ChargeStatus.DECLINED);
+    }
+
+    @Test
+    void refundsSucceededChargeOnlyOnce() {
+        String key = newKey();
+        gateway.charge(key, AMOUNT, "tok_success");
+
+        gateway.refund(key);
+        gateway.refund(key);
+
+        assertThat(gateway.query(key)).contains(ChargeStatus.REFUNDED);
+    }
+
+    @Test
+    void refusesRefundOfDeclinedOrMissingCharge() {
+        String declined = newKey();
+        gateway.charge(declined, AMOUNT, "tok_decline");
+
+        assertThatThrownBy(() -> gateway.refund(declined)).isInstanceOf(IllegalStateException.class);
+        assertThatThrownBy(() -> gateway.refund(newKey())).isInstanceOf(IllegalStateException.class);
+    }
+
+    private static String newKey() {
+        return UUID.randomUUID().toString();
     }
 
 }

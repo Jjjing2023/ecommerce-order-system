@@ -50,4 +50,14 @@ class ProviderCharge {
         }
     }
 
+    void refund() {
+        if (status == ChargeStatus.REFUNDED) {
+            return;
+        }
+        if (status != ChargeStatus.SUCCEEDED) {
+            throw new IllegalStateException("Cannot refund charge " + idempotencyKey + " in status " + status);
+        }
+        status = ChargeStatus.REFUNDED;
+    }
+
 }

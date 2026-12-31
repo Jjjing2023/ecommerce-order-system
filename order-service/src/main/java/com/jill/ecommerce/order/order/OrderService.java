@@ -23,8 +23,10 @@ import com.jill.ecommerce.order.inventory.InventoryUnavailableException;
 import com.jill.ecommerce.order.inventory.ReservationRejectedException;
 import com.jill.ecommerce.order.inventory.ReserveItem;
 import com.jill.ecommerce.order.inventory.ReservedItem;
+import com.jill.ecommerce.order.messaging.ConfirmReservation;
 import com.jill.ecommerce.order.messaging.KafkaTopicConfig;
 import com.jill.ecommerce.order.messaging.Outbox;
+import com.jill.ecommerce.order.messaging.ReleaseReservation;
 import com.jill.ecommerce.order.messaging.RequestPayment;
 
 @Service
@@ -91,6 +93,20 @@ public class OrderService {
         }
     }
 
+    public void completePayment(UUID orderId) {
+        applyPaymentResult(orderId, order -> {
+            order.complete();
+            outbox.add(orderId, KafkaTopicConfig.INVENTORY_COMMANDS, new ConfirmReservation(orderId));
+        });
+    }
+
+    public void failPayment(UUID orderId, String reason) {
+        applyPaymentResult(orderId, order -> {
+            order.cancel(reason);
+            outbox.add(orderId, KafkaTopicConfig.INVENTORY_COMMANDS, new ReleaseReservation(orderId));
+        });
+    }
+
     @Transactional(readOnly = true)
     public List<OrderResponse> getOrders(UUID customerId) {
         return orderRepository.findByCustomerIdOrderByCreatedAtDesc(customerId).stream()
@@ -116,6 +132,19 @@ public class OrderService {
         return transactionTemplate.execute(status -> orderRepository
                 .findByCustomerIdAndIdempotencyKey(customerId, idempotencyKey)
                 .map(OrderResponse::from));
+    }
+
+    private void applyPaymentResult(UUID orderId, Consumer<Order> change) {
+        transactionTemplate.executeWithoutResult(status -> {
+            Order order = orderRepository.findById(orderId).orElseThrow(() -> new OrderNotFoundException(orderId));
+            if (order.getStatus() != OrderStatus.PAYMENT_PENDING) {
+                log.info("Order {} already {}; payment result ignored", orderId, order.getStatus());
+                return;
+            }
+            change.accept(order);
+            orderRepository.saveAndFlush(order);
+            log.info("Order {} moved to {}", orderId, order.getStatus());
+        });
     }
 
     private OrderResponse update(UUID orderId, Consumer<Order> change) {

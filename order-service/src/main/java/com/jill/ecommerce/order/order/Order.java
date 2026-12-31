@@ -95,15 +95,23 @@ public class Order {
         }
         this.totalAmount = total;
         this.paymentDeadline = paymentDeadline;
-        transitionTo(OrderStatus.PAYMENT_PENDING, "Inventory reserved");
+        transitionTo(OrderStatus.CREATED, OrderStatus.PAYMENT_PENDING, "Inventory reserved");
     }
 
     public void reject(String reason) {
-        transitionTo(OrderStatus.REJECTED, reason);
+        transitionTo(OrderStatus.CREATED, OrderStatus.REJECTED, reason);
     }
 
-    private void transitionTo(OrderStatus target, String reason) {
-        if (status != OrderStatus.CREATED) {
+    public void complete() {
+        transitionTo(OrderStatus.PAYMENT_PENDING, OrderStatus.COMPLETED, "Payment succeeded");
+    }
+
+    public void cancel(String reason) {
+        transitionTo(OrderStatus.PAYMENT_PENDING, OrderStatus.CANCELLED, reason);
+    }
+
+    private void transitionTo(OrderStatus expected, OrderStatus target, String reason) {
+        if (status != expected) {
             throw new IllegalStateException("Cannot move order " + id + " from " + status + " to " + target);
         }
         history.add(new OrderStatusHistory(this, status, target, reason));

@@ -32,4 +32,12 @@ class OrderTest {
                 .isInstanceOf(IllegalStateException.class);
     }
 
+    @Test
+    void refusesPaymentResultBeforePaymentIsPending() {
+        Order order = new Order(UUID.randomUUID(), "key-1", "tok_success");
+
+        assertThatThrownBy(order::complete)
+                .isInstanceOf(IllegalStateException.class);
+    }
+
 }

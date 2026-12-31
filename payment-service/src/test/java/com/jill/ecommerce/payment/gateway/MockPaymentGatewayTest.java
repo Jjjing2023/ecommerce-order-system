@@ -69,4 +69,10 @@ class MockPaymentGatewayTest {
         return UUID.randomUUID().toString();
     }
 
+    @Test
+    void declinesWithDeclineOrUnknownToken() {
+        assertThat(gateway.charge(newKey(), AMOUNT, "tok_decline")).isEqualTo(ChargeStatus.DECLINED);
+        assertThat(gateway.charge(newKey(), AMOUNT, "tok_unknown")).isEqualTo(ChargeStatus.DECLINED);
+    }
+
 }

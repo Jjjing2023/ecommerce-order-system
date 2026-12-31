@@ -68,6 +68,14 @@ public class Payment {
         transitionTo(PaymentStatus.PENDING, PaymentStatus.UNKNOWN, null);
     }
 
+    public void resolveSucceeded() {
+        transitionTo(PaymentStatus.UNKNOWN, PaymentStatus.SUCCEEDED, null);
+    }
+
+    public void resolveFailed(String reason) {
+        transitionTo(PaymentStatus.UNKNOWN, PaymentStatus.FAILED, reason);
+    }
+
     public void markRefunded() {
         transitionTo(PaymentStatus.SUCCEEDED, PaymentStatus.REFUNDED, null);
     }

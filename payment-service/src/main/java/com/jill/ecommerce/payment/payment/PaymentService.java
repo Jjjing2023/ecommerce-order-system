@@ -1,5 +1,6 @@
 package com.jill.ecommerce.payment.payment;
 
+import java.util.Optional;
 import java.util.function.Consumer;
 
 import org.slf4j.Logger;
@@ -69,6 +70,23 @@ public class PaymentService {
         }
     }
 
+    public void reconcile(Payment payment) {
+        Optional<ChargeStatus> result = gateway.query(payment.getOrderId().toString());
+        if (result.isEmpty()) {
+            resolveFailed(payment, "Payment provider has no record of the charge");
+            return;
+        }
+        switch (result.get()) {
+            case SUCCEEDED -> update(payment, p -> {
+                p.resolveSucceeded();
+                outbox.add(p.getOrderId(), KafkaTopicConfig.PAYMENT_EVENTS, new PaymentSucceeded(p.getOrderId()));
+            });
+            case DECLINED -> resolveFailed(payment, "Declined by payment provider");
+            default -> log.info("Payment for order {} is still {} at the provider; will check again",
+                    payment.getOrderId(), result.get());
+        }
+    }
+
     public void refundPayment(RefundPayment command) {
         Payment payment = transactionTemplate.execute(
                 status -> paymentRepository.findByOrderId(command.orderId()).orElse(null));
@@ -78,6 +96,15 @@ public class PaymentService {
         }
         gateway.refund(command.orderId().toString());
         update(payment, Payment::markRefunded);
+    }
+
+    private void resolveFailed(Payment payment, String reason) {
+        update(payment, p -> {
+            p.resolveFailed(reason);
+            outbox.add(p.getOrderId(), KafkaTopicConfig.PAYMENT_EVENTS,
+                    new PaymentFailed(p.getOrderId(), p.getFailureReason()));
+        });
+
     }
 
     private void update(Payment payment, Consumer<Payment> change) {

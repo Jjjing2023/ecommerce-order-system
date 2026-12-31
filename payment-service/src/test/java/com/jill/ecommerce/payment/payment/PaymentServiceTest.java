@@ -135,4 +135,75 @@ class PaymentServiceTest {
                 .isEqualTo(PaymentStatus.FAILED);
     }
 
+    @Test
+    void reconcilesLostResponseToSuccess() {
+        UUID orderId = UUID.randomUUID();
+        paymentService.requestPayment(new RequestPayment(orderId, AMOUNT, "tok_timeout"));
+
+        paymentService.reconcile(paymentRepository.findByOrderId(orderId).orElseThrow());
+
+        assertThat(paymentRepository.findByOrderId(orderId).orElseThrow().getStatus())
+                .isEqualTo(PaymentStatus.SUCCEEDED);
+        assertThat(outboxEventRepository.findByOrderId(orderId)).singleElement()
+                .extracting(OutboxEvent::getEventType).isEqualTo("PaymentSucceeded");
+    }
+
+    @Test
+    void reconcilesDelayedChargeToSuccess() {
+        UUID orderId = UUID.randomUUID();
+        paymentService.requestPayment(new RequestPayment(orderId, AMOUNT, "tok_delayed"));
+
+        paymentService.reconcile(paymentRepository.findByOrderId(orderId).orElseThrow());
+
+        assertThat(paymentRepository.findByOrderId(orderId).orElseThrow().getStatus())
+                .isEqualTo(PaymentStatus.SUCCEEDED);
+    }
+
+    @Test
+    void reconcilesDeclinedChargeToFailure() {
+        UUID orderId = UUID.randomUUID();
+        gateway.charge(orderId.toString(), AMOUNT, "tok_decline");
+        Payment unknown = unknownPayment(orderId);
+
+        paymentService.reconcile(unknown);
+
+        Payment payment = paymentRepository.findByOrderId(orderId).orElseThrow();
+        assertThat(payment.getStatus()).isEqualTo(PaymentStatus.FAILED);
+        assertThat(payment.getFailureReason()).isEqualTo("Declined by payment provider");
+        assertThat(outboxEventRepository.findByOrderId(orderId)).singleElement()
+                .extracting(OutboxEvent::getEventType).isEqualTo("PaymentFailed");
+    }
+
+    @Test
+    void reconcilesChargeUnknownToProviderToFailure() {
+        UUID orderId = UUID.randomUUID();
+        Payment unknown = unknownPayment(orderId);
+
+        paymentService.reconcile(unknown);
+
+        Payment payment = paymentRepository.findByOrderId(orderId).orElseThrow();
+        assertThat(payment.getStatus()).isEqualTo(PaymentStatus.FAILED);
+        assertThat(payment.getFailureReason()).isEqualTo("Payment provider has no record of the charge");
+    }
+
+    @Test
+    void leavesPaymentUnknownWhenProviderStatusIsUnexpected() {
+        UUID orderId = UUID.randomUUID();
+        gateway.charge(orderId.toString(), AMOUNT, "tok_success");
+        gateway.refund(orderId.toString());
+        Payment unknown = unknownPayment(orderId);
+
+        paymentService.reconcile(unknown);
+
+        assertThat(paymentRepository.findByOrderId(orderId).orElseThrow().getStatus())
+                .isEqualTo(PaymentStatus.UNKNOWN);
+        assertThat(outboxEventRepository.findByOrderId(orderId)).isEmpty();
+    }
+
+    private Payment unknownPayment(UUID orderId) {
+        Payment payment = new Payment(orderId, AMOUNT, "tok_timeout");
+        payment.markUnknown();
+        return paymentRepository.saveAndFlush(payment);
+    }
+
 }

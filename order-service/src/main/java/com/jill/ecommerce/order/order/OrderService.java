@@ -124,6 +124,7 @@ public class OrderService {
                     order.complete();
                     outbox.add(orderId, KafkaTopicConfig.INVENTORY_COMMANDS, new ConfirmReservation(orderId));
                     orderRepository.saveAndFlush(order);
+                    log.info("Order {} moved to {}", orderId, order.getStatus());
                 }
                 case CANCELLED -> {
                     outbox.add(orderId, KafkaTopicConfig.PAYMENT_COMMANDS, new RefundPayment(orderId));

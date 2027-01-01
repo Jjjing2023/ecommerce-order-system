@@ -1,0 +1,10 @@
+**/target
+.git
+.github
+.env
+secrets
+.claude
+.vscode
+CLAUDE.md
+Final_Project.pdf
+docs

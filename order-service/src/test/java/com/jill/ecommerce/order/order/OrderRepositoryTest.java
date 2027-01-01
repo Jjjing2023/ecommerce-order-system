@@ -77,6 +77,20 @@ class OrderRepositoryTest {
                 .doesNotContain(notYetDue.getId(), created.getId());
     }
 
+    @Test
+    void findsOnlyCreatedOrdersOlderThanTheCutoff() {
+        Order created = orderRepository.saveAndFlush(new Order(UUID.randomUUID(), "key-1", "tok_success"));
+        Order pending = orderRepository.saveAndFlush(pendingOrder(Instant.now().plusSeconds(60)));
+
+        List<Order> found = orderRepository.findTop100ByStatusAndCreatedAtBeforeOrderByCreatedAtAsc(
+                OrderStatus.CREATED, Instant.now().plusSeconds(1));
+        List<Order> foundBeforeCreation = orderRepository.findTop100ByStatusAndCreatedAtBeforeOrderByCreatedAtAsc(
+                OrderStatus.CREATED, Instant.now().minusSeconds(60));
+
+        assertThat(found).extracting(Order::getId).contains(created.getId()).doesNotContain(pending.getId());
+        assertThat(foundBeforeCreation).extracting(Order::getId).doesNotContain(created.getId());
+    }
+
     private static Order pendingOrder(Instant paymentDeadline) {
         UUID productId = UUID.randomUUID();
         Order order = new Order(UUID.randomUUID(), "key-1", "tok_success");

@@ -78,6 +78,28 @@ public class OrderService {
         List<ReserveItem> reserveItems = qtyByProductId.entrySet().stream()
                 .map(entry -> new ReserveItem(entry.getKey(), entry.getValue()))
                 .toList();
+        return reserveInventory(orderId, reserveItems);
+    }
+
+    public void resumeCreatedOrder(UUID orderId) {
+        List<ReserveItem> reserveItems = transactionTemplate.execute(status -> {
+            Order order = orderRepository.findById(orderId).orElseThrow(() -> new OrderNotFoundException(orderId));
+            if (order.getStatus() != OrderStatus.CREATED) {
+                return List.<ReserveItem>of();
+            }
+            return order.getItems().stream()
+                    .map(item -> new ReserveItem(item.getProductId(), item.getQty()))
+                    .toList();
+        });
+        if (reserveItems.isEmpty()) {
+            log.info("Order {} is no longer CREATED; recovery skipped", orderId);
+            return;
+        }
+        log.info("Retrying inventory reservation for order {}", orderId);
+        reserveInventory(orderId, reserveItems);
+    }
+
+    public OrderResponse reserveInventory(UUID orderId, List<ReserveItem> reserveItems) {
         try {
             List<ReservedItem> reserved = inventoryClient.reserve(orderId, reserveItems);
             return update(orderId, order -> {

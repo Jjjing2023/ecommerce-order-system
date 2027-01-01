@@ -19,4 +19,5 @@ public interface OrderRepository extends JpaRepository<Order, UUID> {
 
     List<Order> findTop100ByStatusAndPaymentDeadlineBeforeOrderByPaymentDeadlineAsc(OrderStatus status, Instant now);
 
+    List<Order> findTop100ByStatusAndCreatedAtBeforeOrderByCreatedAtAsc(OrderStatus status, Instant before);
 }

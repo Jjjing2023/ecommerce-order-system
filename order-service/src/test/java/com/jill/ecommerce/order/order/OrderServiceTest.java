@@ -144,4 +144,35 @@ class OrderServiceTest {
         verify(inventoryClient, never()).reserve(order.id(), List.of(new ReserveItem(KEYBOARD, 1)));
     }
 
+    @Test
+    void resumesCreatedOrderOnceInventoryIsBack() {
+        when(inventoryClient.reserve(any(), any()))
+                .thenThrow(new InventoryUnavailableException(new RuntimeException("Connection refused")))
+                .thenReturn(List.of(new ReservedItem(KEYBOARD, 2, new BigDecimal("49.99"))));
+        OrderResponse order = orderService.placeOrder(UUID.randomUUID(), "key-1", "tok_success",
+                List.of(new OrderItemRequest(KEYBOARD, 2)));
+
+        orderService.resumeCreatedOrder(order.id());
+
+        OrderResponse resumed = orderService.getOrder(order.customerId(), order.id());
+        assertThat(resumed.status()).isEqualTo(OrderStatus.PAYMENT_PENDING);
+        assertThat(resumed.totalAmount()).isEqualByComparingTo("99.98");
+        assertThat(outboxEventRepository.findByOrderId(order.id())).singleElement()
+                .satisfies(event -> assertThat(event.getEventType()).isEqualTo("RequestPayment"));
+    }
+
+    @Test
+    void skipsRecoveryWhenOrderIsNoLongerCreated() {
+        when(inventoryClient.reserve(any(), any()))
+                .thenReturn(List.of(new ReservedItem(KEYBOARD, 1, new BigDecimal("49.99"))));
+        OrderResponse order = orderService.placeOrder(UUID.randomUUID(), "key-1", "tok_success",
+                List.of(new OrderItemRequest(KEYBOARD, 1)));
+
+        orderService.resumeCreatedOrder(order.id());
+
+        verify(inventoryClient, times(1)).reserve(eq(order.id()), any());
+        assertThat(orderService.getOrder(order.customerId(), order.id()).status())
+                .isEqualTo(OrderStatus.PAYMENT_PENDING);
+    }
+
 }

@@ -122,6 +122,23 @@ services:
         condition: service_healthy
     restart: unless-stopped
 
+  caddy:
+    image: caddy:2
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      SITE_ADDRESS: ${SITE_ADDRESS:-localhost}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - auth-service
+      - inventory-service
+      - order-service
+    restart: unless-stopped
+
 secrets:
   jwt-private.pem:
     file: ./secrets/jwt-private.pem
@@ -131,3 +148,5 @@ secrets:
 volumes:
   pgdata:
   kafkadata:
+  caddy_data:
+  caddy_config:

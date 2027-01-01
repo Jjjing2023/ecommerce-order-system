@@ -1,0 +1,22 @@
+# Single public entry point: HTTPS termination and path-based routing.
+# Only the paths listed here are exposed; everything else (including /internal/* and /actuator/*) gets 404.
+{$SITE_ADDRESS:localhost} {
+	@auth path /api/auth/* /api/users/*
+	handle @auth {
+		reverse_proxy auth-service:8081
+	}
+
+	@inventory path /api/products /api/admin/products /api/admin/products/*
+	handle @inventory {
+		reverse_proxy inventory-service:8080
+	}
+
+	@order path /api/orders /api/orders/* /api/admin/orders
+	handle @order {
+		reverse_proxy order-service:8082
+	}
+
+	handle {
+		respond 404
+	}
+}

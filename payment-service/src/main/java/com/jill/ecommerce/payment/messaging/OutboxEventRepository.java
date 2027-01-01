@@ -10,4 +10,6 @@ public interface OutboxEventRepository extends JpaRepository<OutboxEvent, UUID> 
 
     List<OutboxEvent> findByOrderId(UUID orderId);
 
+    long countByPublishedAtIsNull();
+
 }

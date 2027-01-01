@@ -12,4 +12,5 @@ public interface PaymentRepository extends JpaRepository<Payment, UUID> {
 
     List<Payment> findTop100ByStatusOrderByUpdatedAtAsc(PaymentStatus status);
 
+    long countByStatus(PaymentStatus status);
 }

@@ -139,6 +139,15 @@ services:
       - order-service
     restart: unless-stopped
 
+  prometheus:
+    image: prom/prometheus:v3.5.5
+    ports:
+      - "127.0.0.1:9090:9090"
+    volumes:
+      - ./prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus_data:/prometheus
+    restart: unless-stopped
+
 secrets:
   jwt-private.pem:
     file: ./secrets/jwt-private.pem
@@ -150,3 +159,4 @@ volumes:
   kafkadata:
   caddy_data:
   caddy_config:
+  prometheus_data:
